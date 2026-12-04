@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de Anamnese</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anamnese">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="demo" id="demoBar" hidden>Modo demonstração: as fichas ficam só neste aparelho e nenhum e-mail é enviado.</div>
+
+<style>
+.back{position:absolute;top:12px;left:max(2vw,8px)}
+.hero{position:relative;text-align:center;padding:52px 20px 26px}
+.hero .mono{font-size:46px;color:var(--accent)}
+.brand{font-size:clamp(17px,2.4vw,21px);line-height:1.2;margin:6px 0 0;color:var(--deep);letter-spacing:.24em;text-transform:uppercase}
+.hero .sub{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:11.5px;letter-spacing:.32em;text-transform:uppercase}
+.hero .sub::before,.hero .sub::after{content:"";width:18px;height:1px;background:currentColor;opacity:.6}
+.hero h1{font-size:clamp(34px,5vw,46px);line-height:1.05;margin:18px 0 6px;color:var(--deep)}
+.hero h1 em{font-family:Allura,'Brush Script MT',cursive;font-style:normal;font-weight:400;color:var(--accent);font-size:1.15em}
+.hero .proc{display:inline-flex;align-items:center;gap:8px;color:var(--deep);background:var(--soft);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+.intro{max-width:520px;margin:14px auto 0;color:var(--muted);font-size:15px}
+</style>
+<header class="hero">
+  <a class="link back" href="index.html">← Início</a>
+  <span class="mono" data-mono aria-hidden="true"></span>
+  <p class="brand" id="brand">Seu Studio</p>
+  <span class="sub" id="brandSub"></span>
+  <h1>Ficha de <em>anamnese</em></h1>
+  <span class="proc" id="procNome"></span>
+  <p class="intro">Responda com calma. Essas informações deixam o seu atendimento mais seguro e personalizado.</p>
+</header>
+
+<style>
+main{max-width:860px;margin:0 auto;padding:0 clamp(14px,3vw,32px) 130px}
+@media(min-width:700px){.card{padding:30px 30px}}
+.term{font-size:15px;background:var(--soft);border-radius:12px;padding:16px;margin:0 0 16px}
+.check{display:flex;gap:12px;align-items:flex-start;padding:8px 0;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:var(--accent);margin-top:1px}
+.check.bad{color:var(--alert)}
+.sig{position:relative;border:1px dashed var(--accent);border-radius:12px;background:var(--field);margin-top:8px}
+.sig canvas{display:block;width:100%;height:180px;touch-action:none;cursor:crosshair}
+.sig .ph{position:absolute;left:0;right:0;bottom:26px;text-align:center;color:var(--muted);font-size:14px;pointer-events:none;border-top:1px solid var(--line);margin:0 24px;padding-top:6px}
+.sig.bad{border-color:var(--alert)}
+.sigbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:var(--muted)}
+.done{text-align:center;padding:44px 22px}
+.done .mark{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--accent)}
+.done h2{font-size:30px;margin:0 0 8px}
+.done p{color:var(--muted);margin:0 auto 6px;max-width:440px}
+.done .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+</style>
+<main>
+  <form id="f" novalidate autocomplete="off"></form>
+  <section class="card done" id="done" hidden>
+    <div class="mark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneTitle">Ficha enviada!</h2>
+    <p>Sua ficha foi recebida. Agora é só relaxar.</p>
+    <p id="doneEmail" style="font-size:14px"></p>
+    <div class="acts">
+      <button type="button" class="btn ghost" id="copy">Baixar cópia em PDF</button>
+      <a class="btn main" href="index.html">Voltar ao início</a>
+    </div>
+  </section>
+  <section class="card done" id="notfound" hidden>
+    <h2>Procedimento não encontrado</h2>
+    <p>Volte ao início e escolha o procedimento.</p>
+    <div class="acts"><a class="btn main" href="index.html">Ir para o início</a></div>
+  </section>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:center;gap:10px}
+</style>
+<div class="bar" id="bar">
+  <button type="button" class="btn ghost" id="clear">Limpar</button>
+  <button type="button" class="btn main" id="send">Enviar ficha</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="ficha.js"></script>
+<script src="ui.js"></script>
+<script src="dados.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const { esc, fieldHTML, ler, ligar, toast } = UI;
+
+$('#brand').textContent = CONFIG.studio;
+$('#brandSub').textContent = CONFIG.subtitulo;
+if (podeCompartilhar()) $('#copy').textContent = 'Compartilhar PDF';
+UI.monograma();
+$('#demoBar').hidden = DADOS.modo !== 'demo';
+
+let slug = decodeURIComponent(location.hash.slice(1));
+if (!FICHA.procedimento(slug)) { try { slug = sessionStorage.getItem('anamnese-proc') || ''; } catch (e) {} }
+const proc = FICHA.procedimento(slug);
+/* Dados da cliente vindos do cadastro (área da esteticista), válidos por 30 minutos */
+let pre = null;
+try { pre = JSON.parse(sessionStorage.getItem('anamnese-prefill') || 'null'); } catch (e) {}
+if (!pre || Date.now() - pre.t > 30 * 60000) pre = null;
+const SECOES = proc ? FICHA.secoes(slug) : [];
+
+if (!proc) {
+  $('#procNome').hidden = true; $('#f').hidden = true; $('#bar').hidden = true; $('#notfound').hidden = false;
+} else {
+  $('#procNome').textContent = proc.nome;
+  document.title = `${proc.nome} · ${CONFIG.studio}`;
+  const sectionHTML = s => `<section class="card"><h2>${esc(s.title)}</h2><p class="hint">${esc(s.hint || '')}</p><div class="grid">${s.fields.map(fieldHTML).join('')}</div></section>`;
+  $('#f').innerHTML = SECOES.map(sectionHTML).join('') + `<section class="card"><h2>Termo de responsabilidade</h2><p class="hint">Leia e assine para concluir.</p>
+  <p class="term">${esc(FICHA.TERMO)}</p>
+  <label class="check" id="aceiteWrap"><input type="checkbox" id="aceite"><span>Li e concordo com o termo acima <span class="req">*</span></span></label>
+  <label class="check"><input type="checkbox" id="imagem"><span>Autorizo o uso de fotos de antes e depois nas redes sociais do studio (opcional)</span></label>
+  <span class="lbl" style="margin-top:14px">Assinatura <span class="req">*</span></span>
+  <div class="sig" id="sigWrap"><canvas id="sig" aria-label="Área de assinatura"></canvas><div class="ph">Assine aqui com o dedo ou o mouse</div></div>
+  <div class="sigbar"><span id="today"></span><button type="button" class="link" id="sigClear">Apagar assinatura</button></div></section>`;
+  $('#today').textContent = 'Data: ' + FICHA.brDate(new Date());
+  ligar($('#f'));
+  preencherCadastro();
+  iniciarFicha();
+}
+
+function preencherCadastro(){
+  if (!pre) return;
+  [['nome','nome'],['nascimento','nascimento'],['telefone','telefone'],['email','email'],['cidade','cidade'],['indicacao','indicacao']]
+    .forEach(([campo, k]) => { const el = document.getElementById(campo); if (el && pre[k]) el.value = pre[k]; });
+  $('#procNome').textContent = `${proc.nome} · ${pre.nome.split(' ')[0]}`;
+}
+
+function iniciarFicha(){
+  /* Assinatura */
+  const cv = $('#sig'), ctx = cv.getContext('2d');
+  let signed = false, drawing = false, lastW = 0;
+  function sizeCanvas(){
+    const r = cv.getBoundingClientRect(); if (!r.width || r.width === lastW) return;
+    lastW = r.width; const dpr = window.devicePixelRatio || 1;
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2A1820';
+    signed = false;
+  }
+  const ro = new ResizeObserver(sizeCanvas); ro.observe(cv);
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x,y] = pos(e); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+0.1,y+0.1); ctx.stroke(); signed = true; $('#sigWrap').classList.remove('bad'); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; const [x,y] = pos(e); ctx.lineTo(x,y); ctx.stroke(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => cv.addEventListener(ev, () => drawing = false));
+  function clearSig(){ const dpr = window.devicePixelRatio || 1; ctx.clearRect(0,0,cv.width/dpr,cv.height/dpr); signed = false; }
+  $('#sigClear').addEventListener('click', clearSig);
+  function assinaturaPNG(){
+    const w = 600, h = Math.round(w * cv.height / cv.width);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(cv, 0, 0, w, h);
+    return { png: c.toDataURL('image/png'), prop: h / w };
+  }
+
+  function validar(){
+    let first = null; const mark = el => { el.classList.add('bad'); first = first || el; };
+    SECOES.forEach(s => s.fields.forEach(f => { if (f.req && FICHA.isEmpty(f, ler(f))) mark(document.querySelector(`[data-f="${f.id}"]`)); }));
+    if (!$('#aceite').checked) mark($('#aceiteWrap'));
+    if (!signed) mark($('#sigWrap'));
+    if (first) first.scrollIntoView({behavior:'smooth', block:'center'});
+    return !first;
+  }
+
+  let ultimo = null;
+  $('#send').addEventListener('click', async () => {
+    if (!window.jspdf) return toast('A página ainda está carregando. Tente de novo em instantes.');
+    if (!validar()) return toast('Faltam alguns campos obrigatórios, marcados em vermelho.');
+    const btn = $('#send'); btn.disabled = true; btn.textContent = 'Enviando…';
+    try {
+      const dados = {};
+      SECOES.forEach(s => s.fields.forEach(f => dados[f.id] = ler(f)));
+      const sig = assinaturaPNG();
+      Object.assign(dados, { imagem: $('#imagem').checked, assinatura: sig.png, assinaturaProp: sig.prop });
+      const reg = { id: DADOS.novoId(), criado_em: new Date().toISOString(), procedimento: slug, dados, avaliacao: null, cliente_chave: pre?.chave };
+      const doc = FICHA.buildPDF(reg);
+      const res = await DADOS.salvarFicha(reg, doc.output('blob'));
+      ultimo = { reg, doc };
+      try { sessionStorage.removeItem('anamnese-prefill'); } catch (e) {}
+      const primeiro = (dados.nome || '').split(' ')[0];
+      $('#doneTitle').textContent = primeiro ? `Obrigada, ${primeiro}!` : 'Ficha enviada!';
+      $('#doneEmail').textContent = res.email === true ? 'A ficha foi guardada e enviada por e-mail para o studio.'
+        : res.email === 'fila' ? 'A ficha foi guardada no tablet. O e-mail será enviado assim que houver internet.'
+        : res.email === 'manual' ? 'A ficha foi guardada com segurança.'
+        : 'A ficha foi guardada na área da esteticista.';
+      $('#f').hidden = true; $('#bar').hidden = true; $('#done').hidden = false;
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      console.error(e);
+      toast('Não foi possível guardar a ficha. Tente de novo.');
+    }
+    btn.disabled = false; btn.textContent = 'Enviar ficha';
+  });
+
+  $('#copy').addEventListener('click', async () => {
+    if (!ultimo) return;
+    try { await compartilhar(ultimo.doc.output('blob'), FICHA.nomeArquivo(ultimo.reg), `Ficha de anamnese · ${CONFIG.studio}`); }
+    catch (e) { toast(e?.code === 'declined' ? 'Download cancelado.' : 'Não foi possível baixar aqui.'); }
+  });
+
+  let armed = false;
+  $('#clear').addEventListener('click', () => {
+    const b = $('#clear');
+    if (!armed) { armed = true; b.textContent = 'Toque de novo'; setTimeout(() => { armed = false; b.textContent = 'Limpar'; }, 3000); return; }
+    armed = false; b.textContent = 'Limpar';
+    $('#f').reset(); clearSig();
+    document.querySelectorAll('.more.show,.bad').forEach(el => el.classList.remove('show','bad'));
+    preencherCadastro();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+}
+</script>
+</body>
+</html>

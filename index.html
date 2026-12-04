@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F8EEEA">
+<title>Início</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anamnese">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<div class="shell">
+<nav class="rail" aria-label="Menu">
+  <div class="logo" aria-hidden="true"><span class="mono" data-mono></span></div>
+  <a href="#" data-v=""><span data-i="casa"></span>Início</a>
+  <a href="#faciais" data-v="faciais"><span data-i="rosto"></span>Faciais</a>
+  <a href="#corporais" data-v="corporais"><span data-i="folha"></span>Corporais</a>
+  <a href="#tratamentos" data-v="tratamentos"><span data-i="fita"></span>Tratamentos</a>
+  <div class="sp"></div>
+  <a href="area.html"><span data-i="grupo"></span>Clientes</a>
+  <a href="area.html#nova-cliente"><span data-i="pessoa"></span>Cadastrar</a>
+</nav>
+
+<main>
+  <div class="demo" id="demoBar" hidden style="border-radius:12px;margin-bottom:14px">Modo demonstração: as fichas ficam só neste aparelho e nenhum e-mail é enviado.</div>
+  <div class="topline">
+    <div class="lock"><span class="mono" data-mono aria-hidden="true"></span><div><p class="brand" id="brand">Seu Studio</p><span class="sub" id="brandSub">Esteticista</span></div></div>
+    <div class="date"><span id="hoje"></span><a class="fila" id="fila" href="area.html" hidden></a></div>
+  </div>
+
+<!-- ============ CAMADA 1: INÍCIO ============ -->
+<style>
+.view{animation:entra .35s ease both}
+.fila{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:6px;font-size:13.5px;font-weight:600;color:var(--alert);text-decoration:none}
+.fila::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hero{position:relative;border-radius:30px;overflow:hidden;min-height:clamp(230px,30vh,300px);background:#F3DDD6;display:flex;align-items:center;isolation:isolate}
+.hero .art{position:absolute;inset:0;z-index:-1}
+.hero .art svg{width:100%;height:100%;display:block}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(251,240,236,.92) 0,rgba(251,240,236,.7) 40%,rgba(251,240,236,0) 68%)}
+.hero .tx{padding:clamp(24px,3.6vw,46px);max-width:min(600px,66%)}
+.hero .hi{font-size:16px;color:#7E403C;margin:0 0 6px;font-weight:600}
+.hero h1{font-size:clamp(36px,4.6vw,56px);line-height:1;margin:0;color:#6A3532;font-weight:500;text-wrap:balance}
+.hero h1 em{font-family:Allura,'Brush Script MT',cursive;font-style:normal;font-weight:400;font-size:1.15em;color:#A15A55}
+.hero p{font-size:clamp(15px,1.5vw,17px);color:#4A2B28;font-weight:500;margin:12px 0 0;max-width:420px}
+.hero .note{position:absolute;right:clamp(22px,4vw,56px);top:clamp(18px,3vw,34px);font-family:Allura,'Brush Script MT',cursive;font-size:clamp(24px,2.6vw,32px);line-height:1.15;color:#A9625D;text-align:right}
+.hero .spark{position:absolute;color:#C98D86}
+@media(max-width:760px){.hero .tx{max-width:100%}.hero .note{display:none}.hero::before{background:linear-gradient(0deg,rgba(251,240,236,.94) 0,rgba(251,240,236,.8) 60%,rgba(251,240,236,0) 90%)}.hero{align-items:flex-end;min-height:300px}}
+
+/* Categorias: cartões compactos (linha no tablet em pé) */
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:clamp(16px,2vw,22px)}
+@media(orientation:portrait),(max-width:900px){.cats{grid-template-columns:minmax(0,1fr)}}
+.cat{display:flex;align-items:center;gap:16px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:20px;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s;min-height:88px}
+.cat:hover{border-color:var(--accent);transform:translateY(-1px)}
+.cat:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.cat .ic{flex:none;width:58px;height:58px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center}
+.cat .ic svg{width:38px;height:38px}
+.cat .tx2{flex:1;min-width:0}
+.cat b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:25px;line-height:1.05;color:var(--deep)}
+.cat .tx2 span{display:block;color:var(--muted);font-size:13.5px;line-height:1.35;margin-top:2px}
+.cat small{flex:none;font-size:12px;font-weight:600;color:var(--deep);white-space:nowrap}
+.cat .go{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--deep)}
+@media(min-width:901px) and (orientation:landscape){.cat small{display:none}}
+
+.pro{position:relative;display:flex;align-items:center;gap:clamp(16px,2.4vw,28px);margin-top:clamp(14px,2vw,20px);padding:clamp(22px,3vw,32px);border-radius:26px;overflow:hidden;color:#FFF3EF;isolation:isolate;min-height:150px}
+.pro .art{position:absolute;inset:0;z-index:-1}
+.pro .art svg{width:100%;height:100%;display:block}
+.pro .mono{font-size:clamp(54px,6vw,72px);color:#FFF3EF;flex:none;width:1.25em}
+.pro .tx{flex:1}
+.pro h2{font-size:clamp(26px,3vw,34px);margin:0;color:#FFF3EF;line-height:1.05}
+.pro p{margin:6px 0 0;font-size:15px;color:#FFF3EF}
+.pro .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.pro .btn.light{background:#FFF6F3;color:#6A3532}
+.pro .btn.line{background:transparent;color:#FFF3EF;border:1px solid rgba(255,243,239,.6)}
+@media(max-width:760px){.pro{flex-wrap:wrap}.pro .acts{width:100%;justify-content:flex-start}}
+/* Tablet em pé: a home ocupa a tela toda */
+@media(orientation:portrait) and (min-width:641px){.hero{min-height:30vh}.pro{flex-wrap:wrap}.pro .acts{width:100%;justify-content:flex-start;padding-left:calc(1.25em + 28px)}}
+</style>
+<section class="view" id="vInicio">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="art" id="heroArt" aria-hidden="true"></div>
+    <div class="tx">
+      <p class="hi" id="saudacao">Olá</p>
+      <h1 id="heroTitle">Como você quer <em>se cuidar</em> hoje?</h1>
+      <p>Escolha uma opção para começar a sua ficha.</p>
+    </div>
+    <div class="note" aria-hidden="true">Respire, relaxe,<br>cuide-se ♡</div>
+    <svg class="spark" style="left:58%;top:18%" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="currentColor"/></svg>
+    <svg class="spark" style="left:62%;top:30%" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z" fill="currentColor"/></svg>
+  </section>
+  <div class="cats" id="cats"></div>
+  <section class="pro" aria-labelledby="proTitle">
+    <div class="art" id="proArt" aria-hidden="true"></div>
+    <span class="mono" data-mono aria-hidden="true"></span>
+    <div class="tx"><h2 id="proTitle">Área da esteticista</h2><p>Clientes, evolução dos tratamentos e atendimentos · protegida por PIN</p></div>
+    <div class="acts"><a class="btn light" href="area.html">Abrir área</a><a class="btn line" href="area.html#nova-cliente">Cadastrar cliente</a></div>
+  </section>
+</section>
+
+<!-- ============ CAMADA 2: PROCEDIMENTOS DA CATEGORIA ============ -->
+<style>
+.back{display:inline-flex;align-items:center;gap:10px;color:var(--deep);text-decoration:none;font-weight:600;font-size:15px;min-height:48px}
+.back i{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;transform:scaleX(-1)}
+.cathead{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:8px 0 20px;flex-wrap:wrap}
+.cathead h1{font-size:clamp(36px,4.4vw,52px);line-height:1;margin:0;color:var(--deep)}
+.cathead h1 em{font-family:Allura,'Brush Script MT',cursive;font-style:normal;font-weight:400;font-size:1.15em;color:var(--accent)}
+.cathead p{color:var(--muted);margin:8px 0 0;font-size:16px}
+.cathead .ic{color:var(--accent);opacity:.9}
+.cathead .ic svg{width:64px;height:64px}
+/* Procedimentos: lista limpa com miniatura ilustrada */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(orientation:portrait),(max-width:900px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tile{display:flex;align-items:center;gap:16px;padding:12px 16px 12px 12px;background:var(--card);border:1px solid var(--line);border-radius:22px;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s;min-height:100px}
+.tile:hover{border-color:var(--accent);transform:translateY(-1px)}
+.tile:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.tile .art{flex:none;width:76px;height:76px;border-radius:18px;overflow:hidden}
+.tile .art svg{width:100%;height:100%;display:block}
+.tile .t{flex:1;min-width:0}
+.tile b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:25px;line-height:1.05;color:var(--deep)}
+.tile small{display:block;font-size:13.5px;color:var(--muted);margin-top:3px}
+.tile .go{flex:none;width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--deep);display:grid;place-items:center}
+.aviso{display:flex;gap:14px;align-items:center;margin-top:18px;padding:16px 20px;border-radius:20px;background:var(--soft);color:var(--deep);font-size:15px}
+.aviso .ic{flex:none;color:var(--accent)}
+</style>
+<section class="view" id="vCategoria" hidden>
+  <a class="back" href="#"><i id="backIc"></i>Início</a>
+  <div class="cathead">
+    <div><h1 id="catTitulo"></h1><p id="catDesc"></p></div>
+    <span class="ic" id="catIc" aria-hidden="true"></span>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="aviso" id="avisoEvol" hidden><span class="ic" id="avisoIc"></span><span>Estes tratamentos têm <b>acompanhamento de medidas</b>. A evolução de cada cliente fica na área da esteticista.</span></div>
+</section>
+</main>
+</div>
+
+<script src="config.js"></script>
+<script src="ficha.js"></script>
+<script src="ui.js"></script>
+<script src="cenas.js"></script>
+<script src="dados.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const { esc, icone } = UI;
+
+$('#brand').textContent = CONFIG.studio;
+$('#brandSub').textContent = CONFIG.subtitulo;
+document.title = `${CONFIG.studio} · ${CONFIG.subtitulo}`;
+UI.monograma();
+$('#demoBar').hidden = DADOS.modo !== 'demo';
+const agora = new Date(), h = agora.getHours();
+$('#saudacao').textContent = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+const dataTxt = agora.toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' });
+$('#hoje').textContent = dataTxt.charAt(0).toUpperCase() + dataTxt.slice(1);
+
+document.querySelectorAll('[data-i]').forEach(el => el.innerHTML = icone(el.dataset.i, 24));
+$('#backIc').innerHTML = icone('seta', 20);
+$('#avisoIc').innerHTML = icone('fita', 28);
+$('#heroArt').innerHTML = CENAS.hero(1200, 340);
+$('#proArt').innerHTML = CENAS.banner();
+
+/* Camada 1: categorias */
+const qtd = g => FICHA.PROCEDIMENTOS.filter(p => p.grupo === g.grupo).length;
+$('#cats').innerHTML = FICHA.GRUPOS.map(g => `<a class="cat" href="#${g.id}">
+  <span class="ic">${LINHA(g.icone, 38)}</span>
+  <span class="tx2"><b>${esc(g.nome)}</b><span>${esc(g.desc)}</span></span>
+  <small>${qtd(g)} ${qtd(g) === 1 ? 'opção' : 'opções'}</small>
+  <span class="go">${icone('seta', 18)}</span></a>`).join('');
+
+/* Camada 2: procedimentos de uma categoria */
+function mostrarCategoria(g){
+  const procs = FICHA.PROCEDIMENTOS.filter(p => p.grupo === g.grupo);
+  const [a, ...b] = g.nome === 'Tratamentos' ? ['Tratamentos', 'corporais'] : ['Procedimentos', g.nome.toLowerCase()];
+  $('#catTitulo').innerHTML = `${esc(a)} <em>${esc(b.join(' '))}</em>`;
+  $('#catDesc').textContent = 'Toque no procedimento para abrir a ficha.';
+  $('#catIc').innerHTML = LINHA(g.icone, 84);
+  $('#tiles').innerHTML = procs.map(p => `<a class="tile" href="ficha.html#${esc(p.slug)}" data-slug="${esc(p.slug)}">
+    <span class="art" aria-hidden="true">${(CENAS[p.icone] || CENAS.rosto)()}</span>
+    <span class="t"><b>${esc(p.nome)}</b><small>${esc(p.desc)}</small></span>
+    <span class="go" aria-hidden="true">${icone('seta', 18)}</span></a>`).join('');
+  $('#avisoEvol').hidden = !procs.some(p => p.evolucao);
+}
+
+/* Navegação entre camadas pelo #endereço */
+function rota(){
+  const id = location.hash.slice(1), g = FICHA.GRUPOS.find(x => x.id === id);
+  $('#vInicio').hidden = !!g; $('#vCategoria').hidden = !g;
+  if (g) mostrarCategoria(g);
+  const v = g ? g.id : '';
+  ['#vInicio', '#vCategoria'].forEach(s => { const el = $(s); if (!el.hidden) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } });
+  document.querySelectorAll('.rail [data-v]').forEach(a => { const on = a.dataset.v === v; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  window.scrollTo({ top: 0 });
+}
+addEventListener('hashchange', rota);
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href="#"]');
+  if (a) { e.preventDefault(); if (location.hash) location.hash = ''; else rota(); }
+  const t = e.target.closest('.tile');
+  if (t) { try { sessionStorage.setItem('anamnese-proc', t.dataset.slug); sessionStorage.removeItem('anamnese-prefill'); } catch (err) {} }
+});
+rota();
+
+/* Aviso discreto quando há fichas esperando internet para ir por e-mail */
+function mostrarFila(e){
+  const el = $('#fila');
+  el.hidden = !e.pendentes;
+  el.textContent = `${e.pendentes} ${e.pendentes === 1 ? 'ficha aguardando' : 'fichas aguardando'} envio${e.online ? '' : ' · sem internet'}`;
+}
+DADOS.aoMudarFila(mostrarFila);
+DADOS.estadoFila().then(mostrarFila);
+addEventListener('offline', () => DADOS.estadoFila().then(mostrarFila));
+}
+</script>
+</body>
+</html>

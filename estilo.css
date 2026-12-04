@@ -1,0 +1,85 @@
+/* VOICE: delicada e acolhedora: a identidade da Sabrina Galdino, esteticista.
+   IDEA: um app de bem-estar no tablet da cabine, vestido com a marca dela (monograma SG, rosé, estrelinhas).
+   PICTURE: paisagens ilustradas em tons de rosé nos cartões da home.
+   COLOUR and TYPE: blush, rosé empoeirado, rosa-terroso; Cormorant Garamond nos títulos, Allura nos detalhes cursivos, Manrope no texto.
+   LAYOUT: pensado para tablet (768–1366px), menu lateral na home, alvos de toque de 48px. */
+:root{color-scheme:light dark;--bg:light-dark(#F8EEEA,#1C1314);--card:light-dark(#FFFAF8,#271B1C);--ink:light-dark(#3E2321,#F6EAE7);--muted:light-dark(#735350,#CDB2AE);--line:light-dark(#EEDBD6,#3D2B2C);--field:light-dark(#FFFDFC,#211718);--accent:light-dark(#B5706B,#E7AAA4);--deep:light-dark(#7E403C,#F3CBC5);--soft:light-dark(#F5E2DD,#3A2627);--blush:light-dark(#EFCFC8,#4A3031);--alert:light-dark(#A63F3A,#F29890);--alertbg:light-dark(#F9E3DF,#3D2120);--ok:light-dark(#4E7A5B,#9FD0AE);--okbg:light-dark(#E7F0E8,#1D2C22);--on:light-dark(#fff,#1C1314)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500}
+.script{font-family:Allura,'Brush Script MT',cursive;font-weight:400}
+.mono{position:relative;display:inline-block;width:1.15em;height:1.35em;font-family:'Cormorant Garamond',Georgia,serif;font-weight:400;line-height:1}
+.mono i{position:absolute;font-style:normal}.mono i:first-child{left:0;top:0}.mono i:last-child{left:.32em;top:.38em}
+a{color:var(--deep)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.card{background:var(--card);border-radius:22px;padding:26px 22px;margin-bottom:16px;border:1px solid var(--line)}
+.card h2{font-size:28px;line-height:1.1;margin:0 0 4px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.full{grid-column:1/-1}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:22px 16px}}
+
+.lbl{display:block;font-size:14px;font-weight:600;margin-bottom:7px}
+.req{color:var(--alert);white-space:nowrap}
+input[type=text],input[type=date],input[type=tel],input[type=email],input[type=password],input[type=search],textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:16px;background:var(--field);color:var(--ink);min-height:50px}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{position:relative}
+.pill input{position:absolute;opacity:0;pointer-events:none}
+.pill span{display:inline-flex;align-items:center;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:999px;font-size:15px;cursor:pointer;background:var(--field);transition:background .15s,color .15s,border-color .15s;user-select:none}
+.pill input:checked+span{background:var(--deep);border-color:var(--deep);color:var(--on)}
+.pill input:focus-visible+span{box-shadow:0 0 0 3px var(--soft)}
+.yn{grid-column:1/-1;padding:14px 0;border-top:1px solid var(--line)}
+.yn .row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.yn .q{font-size:15px}
+.yn .pills{flex:none;flex-wrap:nowrap}
+@media(max-width:480px){.yn .row{flex-direction:column;align-items:flex-start;gap:8px}}
+.more{margin-top:10px;display:none}.more.show{display:block}
+.field.bad .lbl,.yn.bad .q{color:var(--alert)}
+.field.bad input,.field.bad textarea{border-color:var(--alert)}
+.yn.bad .pill span{border-color:var(--alert)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;padding:0 24px;min-height:50px;font:inherit;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none}
+.btn.main{background:var(--deep);color:var(--on)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--alert);border:1px solid var(--line)}
+.btn:disabled{opacity:.6;cursor:wait}
+.link{background:none;border:0;color:var(--deep);font:inherit;font-size:14px;cursor:pointer;padding:10px 4px;min-height:44px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,12px);opacity:0;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-size:14px;max-width:min(92vw,440px);text-align:center;transition:opacity .2s,transform .2s;pointer-events:none;z-index:50}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.demo{background:var(--soft);color:var(--ink);font-size:13px;text-align:center;padding:8px 14px}
+.chip{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--alertbg);color:var(--alert);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)}
+.chip.soft{background:var(--soft);color:var(--deep)}
+
+/* ---------- Estrutura com menu lateral (home e área), pensada para tablet ---------- */
+body{min-height:100vh}
+.shell{display:grid;grid-template-columns:104px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;padding:calc(22px + env(safe-area-inset-top)) 12px 22px calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border-right:1px solid var(--line);z-index:5}
+.rail .logo{width:58px;height:58px;border-radius:50%;background:var(--soft);color:var(--deep);display:grid;place-items:center;font-size:30px;margin-bottom:18px;border:1px solid var(--blush)}
+.rail a,.rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:84px;padding:10px 4px;border-radius:18px;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer;min-height:66px}
+.rail a:hover,.rail button:hover{color:var(--deep);background:var(--soft)}
+.rail .on,.rail .on:hover{background:var(--deep);color:var(--on)}
+.rail .sp{flex:1}
+.rail a:focus-visible,.rail button:focus-visible{outline:none;box-shadow:0 0 0 3px var(--soft)}
+@media(max-width:640px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line)}
+  .rail .logo,.rail .sp{display:none}
+  .rail a,.rail button{width:auto;flex:1;min-height:56px;font-size:11px;padding:6px 2px}
+}
+.shell>main{padding:calc(26px + env(safe-area-inset-top)) clamp(18px,3.4vw,44px) 48px;max-width:1280px;width:100%}
+@media(max-width:640px){.shell>main{padding-bottom:110px}}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.lock{display:flex;align-items:center;gap:14px}
+.lock .mono{font-size:44px;color:var(--accent)}
+.topline .brand{font-size:clamp(17px,1.9vw,21px);margin:0;color:var(--deep);line-height:1.2;letter-spacing:.24em;text-transform:uppercase;font-weight:500}
+.topline .sub{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11.5px;letter-spacing:.32em;text-transform:uppercase;margin-top:2px}
+.topline .sub::before,.topline .sub::after{content:"";width:18px;height:1px;background:currentColor;opacity:.6}
+.topline .date{color:var(--muted);font-size:14.5px;text-align:right}
+@media(max-width:520px){.topline .date{display:none}}
+.cat .tx2{display:block}

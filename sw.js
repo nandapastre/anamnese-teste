@@ -1,0 +1,50 @@
+/* Service worker: guarda o app no tablet para ele abrir e funcionar sem internet.
+   Ao mudar qualquer arquivo do app, aumente a VERSAO para o tablet baixar a atualização. */
+const VERSAO = 'anamnese-v4';
+const ARQUIVOS = [
+  './',
+  'index.html',
+  'ficha.html',
+  'area.html',
+  'estilo.css',
+  'fonts.css',
+  'config.js',
+  'ficha.js',
+  'ui.js',
+  'cenas.js',
+  'dados.js',
+  'pin.js',
+  'vendor/jspdf.umd.min.js',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+  'fonts/allura-latin-400-normal.woff2',
+  'fonts/cormorant-garamond-latin-400-italic.woff2',
+  'fonts/cormorant-garamond-latin-400-normal.woff2',
+  'fonts/cormorant-garamond-latin-500-italic.woff2',
+  'fonts/cormorant-garamond-latin-500-normal.woff2',
+  'fonts/cormorant-garamond-latin-600-normal.woff2',
+  'fonts/manrope-latin-400-normal.woff2',
+  'fonts/manrope-latin-500-normal.woff2',
+  'fonts/manrope-latin-600-normal.woff2',
+  'fonts/manrope-latin-700-normal.woff2'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+/* Primeiro responde com o que está guardado (rápido e funciona offline);
+   se houver internet, atualiza a cópia guardada em segundo plano. */
+self.addEventListener('fetch', e => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  e.respondWith(caches.open(VERSAO).then(async cache => {
+    const guardado = await cache.match(req, { ignoreSearch: true });
+    const rede = fetch(req).then(r => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => null);
+    return guardado || (await rede) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+  }));
+});

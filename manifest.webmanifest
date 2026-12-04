@@ -1,0 +1,16 @@
+{
+  "name": "Sabrina Galdino · Anamnese",
+  "short_name": "Anamnese",
+  "description": "Fichas de anamnese, clientes e evolução dos tratamentos",
+  "lang": "pt-BR",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8EEEA",
+  "theme_color": "#F8EEEA",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
