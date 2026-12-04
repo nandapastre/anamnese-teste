@@ -3,8 +3,9 @@
    PICTURE: paisagens ilustradas em tons de rosé nos cartões da home.
    COLOUR and TYPE: blush, rosé empoeirado, rosa-terroso; Cormorant Garamond nos títulos, Allura nos detalhes cursivos, Manrope no texto.
    LAYOUT: pensado para tablet (768–1366px), menu lateral na home, alvos de toque de 48px. */
-:root{color-scheme:light;--bg:light-dark(#F8EEEA,#1C1314);--card:light-dark(#FFFAF8,#271B1C);--ink:light-dark(#3E2321,#F6EAE7);--muted:light-dark(#735350,#CDB2AE);--line:light-dark(#EEDBD6,#3D2B2C);--field:light-dark(#FFFDFC,#211718);--accent:light-dark(#B5706B,#E7AAA4);--deep:light-dark(#7E403C,#F3CBC5);--soft:light-dark(#F5E2DD,#3A2627);--blush:light-dark(#EFCFC8,#4A3031);--alert:light-dark(#A63F3A,#F29890);--alertbg:light-dark(#F9E3DF,#3D2120);--ok:light-dark(#4E7A5B,#9FD0AE);--okbg:light-dark(#E7F0E8,#1D2C22);--on:light-dark(#fff,#1C1314)}
-:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+:root{color-scheme:only light;--bg:#F8EEEA;--card:#FFFAF8;--ink:#3E2321;--muted:#735350;--line:#EEDBD6;--field:#FFFDFC;--accent:#B5706B;--deep:#7E403C;--soft:#F5E2DD;--blush:#EFCFC8;--alert:#A63F3A;--alertbg:#F9E3DF;--ok:#4E7A5B;--okbg:#E7F0E8;--on:#fff}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:only light}
+html,body{background:var(--bg);color:var(--ink)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}

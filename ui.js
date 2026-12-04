@@ -78,7 +78,13 @@ function monograma(){
 
 /* Instala o app no tablet (funciona sem internet depois do primeiro acesso) */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  try {
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    /* Quando chega uma versão nova do app, recarrega uma vez para já usá-la */
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+  } catch (e) {}
 }
 
 window.UI = { esc, fieldHTML, ler, preencher, ligar, toast, icone, monograma };
