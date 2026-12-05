@@ -339,7 +339,7 @@ Object.assign(window.DADOS, {
       await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
       link = DADOS.linkDe(id);
     } else {
-      const base = new URL('remota.html', location.href).href, wa = (aj.whatsapp || '').replace(/\D/g, '');
+      const base = new URL('remota.html', C.linkBase || location.href).href, wa = (aj.whatsapp || '').replace(/\D/g, '');
       const padrao = FICHA.estruturaPadrao(slug), igual = padrao && JSON.stringify(padrao) === JSON.stringify(estrutura);
       if (igual) {
         /* Formulário que veio pronto: o link leva só o nome, o prazo e o cadeado (fica curto) */
