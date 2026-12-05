@@ -270,7 +270,9 @@ async function postRemoto(body){
 }
 async function chaves(){
   let k = await getMeta('chaves');
-  if (!k) { k = await CRIPTO.gerarPar(); await setMeta('chaves', k); }
+  if (!k) k = await CRIPTO.gerarPar();
+  if (!k.ec) { k = { ...k, ec: await CRIPTO.gerarParEC() }; await setMeta('chaves', k); }
+  else if (!(await getMeta('chaves'))) await setMeta('chaves', k);
   return k;
 }
 const ouvintesLink = new Set();
@@ -330,15 +332,23 @@ Object.assign(window.DADOS, {
   async criarConvite(slug, cliente){
     if (!linkAtivo) throw new Error('desligado');
     const k = await chaves(), aj = await ajustes(), estrutura = FICHA.estruturaDe(slug);
-    const id = CRIPTO.novoId(), dias = C.linkDias || 7, expira = new Date(Date.now() + dias * 864e5).toISOString();
+    let id = CRIPTO.novoId(); const dias = C.linkDias || 7, expira = new Date(Date.now() + dias * 864e5).toISOString();
     let link;
     if (modoLink === 'servidor') {
       if (!navigator.onLine) throw new Error('offline');
       await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
       link = DADOS.linkDe(id);
     } else {
-      const pacote = { v: 1, i: id, x: expira, k: { kty: k.pub.kty, n: k.pub.n, e: k.pub.e }, w: (aj.whatsapp || '').replace(/\D/g, '') || undefined, e: enxuta(estrutura) };
-      link = new URL('remota.html', location.href).href + '#f=' + await comprimir(pacote);
+      const base = new URL('remota.html', location.href).href, wa = (aj.whatsapp || '').replace(/\D/g, '');
+      const padrao = FICHA.estruturaPadrao(slug), igual = padrao && JSON.stringify(padrao) === JSON.stringify(estrutura);
+      if (igual) {
+        /* Formulário que veio pronto: o link leva só o nome, o prazo e o cadeado (fica curto) */
+        id = CRIPTO.novoId(9);
+        link = `${base}#2.${id}.${slug}.${Math.ceil(Date.parse(expira) / 864e5)}.${k.ec.pub}${wa ? '.' + wa : ''}`;
+      } else {
+        /* Formulário criado ou editado pela esteticista: vai inteiro dentro do link */
+        link = base + '#f=' + await comprimir({ v: 1, i: id, x: expira, q: k.ec.pub, w: wa || undefined, e: enxuta(estrutura) });
+      }
     }
     const conv = { id, slug, proc_nome: estrutura.nome, estrutura, cliente_chave: cliente?.chave || null, cliente_nome: cliente?.nome || null,
       telefone: cliente?.telefone || null, criado_em: new Date().toISOString(), expira, status: 'aguardando', modo: modoLink, link };
@@ -358,7 +368,7 @@ Object.assign(window.DADOS, {
     try { pac = JSON.parse(texto.slice(ini)); } catch (e) { throw new Error('invalido'); }
     if (ini < 0 || pac?.t !== 'anamnese-ficha' || !pac.c) throw new Error('invalido');
     const k = await chaves(); let claro;
-    try { claro = await CRIPTO.decifrar(k.priv, pac.c); } catch (e) { throw new Error('chave'); }
+    try { claro = await CRIPTO.decifrar(pac.c.alg === 'ec' ? k.ec.priv : k.priv, pac.c); } catch (e) { throw new Error('chave'); }
     const conv = pac.i ? await um('convites', pac.i) : null;
     if (conv?.status === 'recebido') { const e = new Error('repetida'); e.conv = conv; throw e; }
     const todas = await todos('fichas');

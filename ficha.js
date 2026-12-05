@@ -194,6 +194,7 @@ const avaliacaoDe = x => {
   const tipo = typeof x === 'string' ? PROC[x]?.avaliacao : (x?.estrutura?.avaliacao || x?.av_tipo || PROC[x?.procedimento]?.avaliacao);
   return { id:'avaliacao', title:'Avaliação da profissional', fields: AV[tipo] || AV_COMUM };
 };
+const estruturaPadrao = slug => { const p = padroes().find(x => x.slug === slug); return p ? { nome:p.nome, grupo:p.grupo, avaliacao:p.avaliacao, evolucao:!!p.evolucao, secoes: p.secoes, termo: TERMO_PADRAO } : null; };
 const estruturaDe = slug => { const p = PROC[slug]; return p ? { nome:p.nome, grupo:p.grupo, avaliacao:p.avaliacao, evolucao:!!p.evolucao, secoes: clone(p.secoes), termo: TERMO } : null; };
 
 /* ---------- helpers ---------- */
@@ -403,7 +404,7 @@ window.FICHA = {
   get PROCEDIMENTOS(){ return LISTA.filter(p => p.ativo !== false); },
   get TODOS(){ return LISTA; },
   get TERMO(){ return TERMO; },
-  TERMO_PADRAO, padroes, usar, secoesDe, nomeProcDe, estruturaDe, clone, BLOCOS: M, TIPOS_AVALIACAO: Object.keys(AV),
+  TERMO_PADRAO, padroes, usar, secoesDe, nomeProcDe, estruturaDe, estruturaPadrao, clone, BLOCOS: M, TIPOS_AVALIACAO: Object.keys(AV),
   GRUPOS, MEDIDAS, resumoEvolucao, buildRelatorio, fmtNum, procedimento, secoes, avaliacaoDe, ALL, fmt, isEmpty, idade, alertas, avaliada,
   brDate, brDateTime, isoLocal, norm, chaveCliente, nomeArquivo, buildPDF };
 })();

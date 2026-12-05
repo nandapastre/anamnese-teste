@@ -98,7 +98,7 @@ $('#brandSub').textContent = CONFIG.subtitulo;
 document.title = `Ficha de anamnese · ${CONFIG.studio}`;
 UI.monograma();
 const hash = location.hash.slice(1);
-const modoArquivo = hash.startsWith('f=');
+const modoArquivo = hash.startsWith('f=') || hash.startsWith('2.');
 let id = modoArquivo ? null : hash, pacote = null;
 const prof = CONFIG.profissional || CONFIG.studio;
 document.querySelectorAll('[data-prof]').forEach(el => el.textContent = prof);
@@ -122,11 +122,19 @@ async function descomprimir(txt){
   return JSON.parse(await new Response(st).text());
 }
 async function abrir(){
+  if (hash.startsWith('2.')) {
+    const [, i, slug, dias, q, w] = hash.split('.'), estrutura = FICHA.estruturaPadrao(slug);
+    if (!i || !estrutura || !q || q.length < 80) return aviso('Link incompleto', 'Parece que o link foi cortado. Peça um novo para a sua esteticista.');
+    pacote = { i, x: new Date(Number(dias) * 864e5).toISOString(), w };
+    if (Date.now() > Number(dias) * 864e5) return aviso('Link expirado', 'Este link não vale mais. Peça um novo para a sua esteticista.');
+    id = i; convite = { estrutura, q };
+    return montar();
+  }
   if (modoArquivo) {
     try { pacote = await descomprimir(hash.slice(2)); } catch (e) { return aviso('Link incompleto', 'Parece que o link foi cortado. Peça um novo para a sua esteticista.'); }
-    if (!pacote?.e?.secoes || !pacote.k) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
+    if (!pacote?.e?.secoes || !(pacote.k || pacote.q)) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
     if (pacote.x && Date.now() > new Date(pacote.x).getTime()) return aviso('Link expirado', 'Este link não vale mais. Peça um novo para a sua esteticista.');
-    id = pacote.i; convite = { estrutura: pacote.e, chave: pacote.k };
+    id = pacote.i; convite = { estrutura: pacote.e, chave: pacote.k, q: pacote.q };
     return montar();
   }
   if (!CONFIG.remotoEndpoint || !/^[A-Za-z0-9_-]{24,64}$/.test(id)) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
@@ -193,7 +201,8 @@ $('#send').addEventListener('click', async () => {
     copia = { id, criado_em, procedimento: 'remoto', estrutura: convite.estrutura, dados, avaliacao: null };
     const primeiro = (dados.nome || '').split(' ')[0];
     if (modoArquivo) {
-      const cifrado = await CRIPTO.cifrar(convite.chave, { dados, criado_em, estrutura: convite.estrutura });
+      const conteudo = { dados, criado_em, estrutura: convite.estrutura };
+      const cifrado = convite.q ? await CRIPTO.cifrarEC(convite.q, conteudo) : await CRIPTO.cifrar(convite.chave, conteudo);
       const corpo = `FICHA DE ANAMNESE TRANCADA · ${CONFIG.studio}\nEste arquivo só abre no app de ${prof}. Não edite o conteúdo.\n\n` + JSON.stringify({ t: 'anamnese-ficha', v: 1, i: id, c: cifrado });
       const nomeArq = `Ficha ${primeiro || 'cliente'} - ${convite.estrutura.nome}.txt`.replace(/[^\p{L}\p{N} ._-]/gu, '');
       arquivo = new File([corpo], nomeArq, { type: 'text/plain' });
