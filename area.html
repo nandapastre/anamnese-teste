@@ -216,6 +216,12 @@ button.stat:hover{border-color:var(--accent)}
       <p class="nota" style="margin:0">Recebe as fichas, os envios em lote e o código para recuperar o PIN ou a senha.</p>
       <div class="row"><div class="field"><label class="lbl" for="ajEmail">E-mail</label><input type="email" id="ajEmail" inputmode="email" autocomplete="email"></div><button class="btn ghost" id="ajEmailSalvar">Salvar</button></div>
     </section>
+    <section class="panel" id="ativBox" hidden><h2>Ativação deste aparelho</h2>
+      <p class="nota" style="margin:0">Liga este aparelho ao servidor do studio, para enviar e-mails e receber fichas por link. Digite o código uma vez em cada tablet ou celular que a esteticista usar.</p>
+      <p id="ativStatus" style="margin:10px 0 0"></p>
+      <div class="row" id="ativForm"><div class="field"><label class="lbl" for="ativCod">Código de ativação</label><input type="password" id="ativCod" autocomplete="off" spellcheck="false"></div><button class="btn main" id="ativBtn">Ativar</button></div>
+      <div class="row" id="ativFeito" hidden><button class="link" id="ativTrocar">Trocar o código</button></div>
+    </section>
     <section class="panel" id="ajWaBox"><h2>Seu WhatsApp</h2>
       <p class="nota" style="margin:0">Vai junto com as fichas por link, para a cliente achar a sua conversa na hora de devolver a ficha.</p>
       <div class="row"><div class="field"><label class="lbl" for="ajWa">WhatsApp com DDD</label><input type="tel" id="ajWa" inputmode="tel" placeholder="(34) 99999-0000"></div><button class="btn ghost" id="ajWaSalvar">Salvar</button></div>
@@ -530,7 +536,7 @@ async function mandarCodigo(){
     $('#cod').value = ''; $('#codErr').textContent = '';
     $('#codMsg').textContent = `Enviamos um código para ${mascarar(emailCad)}. Ele vale por 15 minutos. Confira também a caixa de spam.`;
     show('vCodigo'); setTimeout(() => $('#cod').focus(), 50);
-  } catch (e) { toast('Não foi possível enviar o código agora. Tente de novo.'); }
+  } catch (e) { toast(e.message === 'semcodigo' ? 'Este aparelho ainda não foi ativado, então o código por e-mail não funciona aqui. Use a senha de segurança.' : 'Não foi possível enviar o código agora. Tente de novo.'); }
 }
 $('#codForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -759,7 +765,8 @@ async function desenharAvisos(){
   const box = $('#avisos'); if (!box) return;
   const [f, ult] = await Promise.all([DADOS.estadoFila(), DADOS.ultimoBackup()]);
   let h = '';
-  if (f.pendentes) h += `<div class="aviso forte"><span class="ic">${icone('nuvem', 22)}</span><span class="tx"><b>${f.pendentes} ${f.pendentes === 1 ? 'ficha aguardando' : 'fichas aguardando'} envio por e-mail</b><small>${f.online ? 'Tentando enviar…' : 'Sem internet. Elas serão enviadas quando a conexão voltar.'}</small></span><button class="btn ghost" data-ir-dados>Ver</button></div>`;
+  if (DADOS.servidor && !f.ativado) h += `<div class="aviso forte"><span class="ic">${icone('cadeado', 22)}</span><span class="tx"><b>Ative este aparelho</b><small>Digite o código de ativação em Ajustes para enviar e-mails e receber fichas por link.</small></span><button class="btn main" data-ir-dados>Ativar</button></div>`;
+  if (f.pendentes) h += `<div class="aviso forte"><span class="ic">${icone('nuvem', 22)}</span><span class="tx"><b>${f.pendentes} ${f.pendentes === 1 ? 'ficha aguardando' : 'fichas aguardando'} envio por e-mail</b><small>${!f.ativado ? 'Elas serão enviadas depois que o aparelho for ativado.' : f.online ? 'Tentando enviar…' : 'Sem internet. Elas serão enviadas quando a conexão voltar.'}</small></span><button class="btn ghost" data-ir-dados>Ver</button></div>`;
   const d = diasDesde(ult);
   if (fichas.length && (d == null || d >= 7)) h += `<div class="aviso"><span class="ic">${icone('nuvem', 22)}</span><span class="tx"><b>${d == null ? 'Você ainda não fez um backup' : `Último backup há ${d} dias`}</b><small>Os dados ficam só neste tablet. Faça um backup por semana.</small></span><button class="btn main" data-ir-dados>Fazer backup</button></div>`;
   box.innerHTML = h;
@@ -768,6 +775,12 @@ $('#avisos').addEventListener('click', e => { if (e.target.closest('[data-ir-dad
 async function desenharDados(){
   const aj = await DADOS.ajustes();
   $('#ajEmail').value = aj.emailPro || '';
+  $('#ativBox').hidden = !DADOS.servidor;
+  if (DADOS.servidor) {
+    const on = await DADOS.ativado();
+    $('#ativStatus').innerHTML = on ? '<span class="chip ok">Aparelho ativado</span>' : '<span class="chip">Ainda não ativado</span>';
+    $('#ativForm').hidden = on; $('#ativFeito').hidden = !on;
+  }
   $('#ajWa').value = aj.whatsapp || ''; $('#ajWaBox').hidden = !(DADOS.linkAtivo && DADOS.modoLink === 'arquivo');
   document.querySelectorAll('input[name="ajEnvio"]').forEach(i => { i.checked = i.value === aj.envio; i.disabled = !DADOS.emailAtivo; });
   $('#ajCliente').checked = !!aj.copiaCliente; $('#ajCliente').disabled = !DADOS.emailAtivo;
@@ -813,6 +826,17 @@ $('#rsBtn').addEventListener('click', async () => {
     await abrirApp(); irPara('dados');
   } catch (e) { toast(e.message === 'senha' ? 'Senha incorreta para este backup.' : 'Este arquivo não é um backup válido.'); }
 });
+$('#ativBtn').addEventListener('click', async () => {
+  const b = $('#ativBtn'); b.disabled = true;
+  try {
+    await DADOS.ativar($('#ativCod').value);
+    $('#ativCod').value = ''; toast('Aparelho ativado.'); desenharDados();
+  } catch (e) {
+    toast({ vazio: 'Digite o código de ativação.', offline: 'Para ativar, o aparelho precisa estar com internet.', invalido: 'Código incorreto. Confira e tente de novo.' }[e.message] || 'O servidor não respondeu. Tente de novo em instantes.');
+  }
+  b.disabled = false;
+});
+$('#ativTrocar').addEventListener('click', () => { $('#ativForm').hidden = false; $('#ativFeito').hidden = true; setTimeout(() => $('#ativCod').focus(), 50); });
 $('#ajWaSalvar').addEventListener('click', async () => {
   const v = $('#ajWa').value.trim(), d = v.replace(/\D/g, '');
   if (v && (d.length < 10 || d.length > 13)) return toast('Confira o número com DDD.');
@@ -1102,7 +1126,7 @@ function seletorLink(box, cliente){
       $('#lk_copiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); toast('Mensagem copiada.'); } catch (err) { $('#lk_url').select(); toast('Selecione e copie o link.'); } };
       $('#lk_share')?.addEventListener('click', () => navigator.share({ text: texto }).catch(() => {}));
       if (view === 'painel') desenharLinks();
-    } catch (err) { toast(err.message === 'offline' ? 'Sem internet no momento.' : 'Não foi possível criar o link. Tente de novo.'); b.disabled = false; }
+    } catch (err) { toast(err.message === 'offline' ? 'Sem internet no momento.' : err.message === 'semcodigo' ? 'Ative este aparelho em Ajustes antes de enviar links.' : 'Não foi possível criar o link. Tente de novo.'); b.disabled = false; }
   };
 }
 function desenharLinks(){

@@ -111,13 +111,15 @@ let enviando = null;
 async function processarFila(){
   if (!enviaEmail || !navigator.onLine) return estadoFila();
   if (enviando) return enviando;
+  const tok = await codigo();
+  if (!tok) return estadoFila();
   enviando = (async () => {
     const itens = (await todos('fila')).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
     const destino = (await ajustes()).emailPro || undefined;
     for (const it of itens) {
       try {
         const r = await fetch(C.emailEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: C.emailToken, tipo: it.tipo || 'ficha', para: it.para, destino, nome: it.nome, procedimento: it.procedimento, alertas: it.alertas, criado_em: it.criado_em, arquivo: it.arquivo, pdf: it.pdf }) });
+          body: JSON.stringify({ token: tok, tipo: it.tipo || 'ficha', para: it.para, destino, nome: it.nome, procedimento: it.procedimento, alertas: it.alertas, criado_em: it.criado_em, arquivo: it.arquivo, pdf: it.pdf }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.ok) { await apagar('fila', it.id); if ((it.tipo || 'ficha') === 'ficha') await marcarEnviada(it.id); }
         else await gravar('fila', { ...it, tentativas: (it.tentativas || 0) + 1, erro: j.erro || `HTTP ${r.status}` });
@@ -127,7 +129,7 @@ async function processarFila(){
   })().finally(() => { enviando = null; avisar(); });
   return enviando;
 }
-async function estadoFila(){ const f = await todos('fila'); return { pendentes: new Set(f.map(x => x.id.replace(/-cliente$/, ''))).size, itens: f.map(({ pdf, ...x }) => x), online: navigator.onLine, ativo: enviaEmail }; }
+async function estadoFila(){ const f = await todos('fila'); return { pendentes: new Set(f.map(x => x.id.replace(/-cliente$/, ''))).size, itens: f.map(({ pdf, ...x }) => x), online: navigator.onLine, ativo: enviaEmail, ativado: !!(await codigo()) }; }
 const ouvintes = new Set();
 const avisar = async () => { const e = await estadoFila(); ouvintes.forEach(fn => { try { fn(e); } catch (err) {} }); };
 addEventListener('online', () => processarFila());
@@ -146,6 +148,9 @@ async function enfileirar(ficha, pdfB64, aj){
 }
 const AJ_PADRAO = { envio: 'auto', copiaCliente: false, emailPro: '' };
 async function ajustes(){ await iniciar(); return { ...AJ_PADRAO, ...((await getMeta('ajustes')) || {}) }; }
+/* Código de ativação: liga ESTE aparelho ao servidor (e-mail e fichas por link).
+   Não fica nos arquivos do app: a esteticista digita uma vez em Ajustes. */
+async function codigo(){ return (await ajustes()).codigo || C.emailToken || ''; }
 
 /* ---------- backup criptografado (senha de segurança) ---------- */
 const b64 = buf => { const u = new Uint8Array(buf); let bin = ''; for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(bin); };
@@ -188,17 +193,18 @@ window.DADOS = {
     if (!enviaEmail) throw new Error('desligado');
     if (!navigator.onLine) throw new Error('offline');
     const r = await fetch(C.emailEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: C.emailToken, tipo: 'lote', destino: (await ajustes()).emailPro || undefined, assunto, resumo: resumoTxt, anexos }) });
+      body: JSON.stringify({ token: await codigo(), tipo: 'lote', destino: (await ajustes()).emailPro || undefined, assunto, resumo: resumoTxt, anexos }) });
     const j = await r.json().catch(() => ({}));
     if (!(r.ok && j.ok)) throw new Error(j.erro || `HTTP ${r.status}`);
   },
   /* Código de recuperação de acesso para o e-mail cadastrado */
-  async enviarCodigo(codigo){
+  async enviarCodigo(cod){
     const para = (await ajustes()).emailPro;
     if (!enviaEmail || !para) throw new Error('sem-email');
+    if (!(await codigo())) throw new Error('semcodigo');
     if (!navigator.onLine) throw new Error('offline');
     const r = await fetch(C.emailEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: C.emailToken, tipo: 'codigo', para, codigo }) });
+      body: JSON.stringify({ token: await codigo(), tipo: 'codigo', para, codigo: cod }) });
     const j = await r.json().catch(() => ({}));
     if (!(r.ok && j.ok)) throw new Error(j.erro || `HTTP ${r.status}`);
   },
@@ -263,7 +269,7 @@ window.DADOS = {
 /* ---------- fichas pelo link (cliente preenche no celular dela) ---------- */
 const remotoAtivo = !!C.remotoEndpoint;
 async function postRemoto(body){
-  const r = await fetch(C.remotoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: C.emailToken, ...body }) });
+  const r = await fetch(C.remotoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: await codigo(), ...body }) });
   const j = await r.json().catch(() => ({}));
   if (!(r.ok && j.ok)) throw new Error(j.erro || `HTTP ${r.status}`);
   return j;
@@ -280,6 +286,7 @@ let sincronizando = null;
 async function sincronizarLinks(){
   if (!remotoAtivo || !navigator.onLine || !window.CRIPTO) return 0;
   if (sincronizando) return sincronizando;
+  if (!(await codigo())) return 0;
   sincronizando = (async () => {
     await iniciar();
     const pend = (await todos('convites')).filter(c => c.status === 'aguardando');
@@ -322,6 +329,25 @@ const enxuta = e => ({ nome: e.nome, grupo: e.grupo, avaliacao: e.avaliacao, evo
   secoes: e.secoes.map(sec => ({ title: sec.title, hint: sec.hint || undefined, fields: sec.fields })) });
 
 Object.assign(window.DADOS, {
+  /* Ativação do aparelho */
+  servidor: enviaEmail || remotoAtivo,
+  async ativado(){ return !!(await codigo()); },
+  async ativar(cod){
+    cod = String(cod || '').trim();
+    if (!cod) throw new Error('vazio');
+    if (!navigator.onLine) throw new Error('offline');
+    const url = remotoAtivo ? C.remotoEndpoint : C.emailEndpoint;
+    const corpo = remotoAtivo ? { token: cod, acao: 'buscar', ids: [] } : { token: cod, tipo: 'teste' };
+    let r;
+    try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
+    catch (e) { throw new Error('offline'); }
+    if (r.status === 401) throw new Error('invalido');
+    if (!r.ok) throw new Error('servidor');
+    await DADOS.salvarAjustes({ codigo: cod });
+    processarFila(); sincronizarLinks();
+    return true;
+  },
+  async desativar(){ await DADOS.salvarAjustes({ codigo: '' }); },
   remotoAtivo,
   linkAtivo,
   modoLink,
@@ -335,6 +361,7 @@ Object.assign(window.DADOS, {
     let id = CRIPTO.novoId(); const dias = C.linkDias || 7, expira = new Date(Date.now() + dias * 864e5).toISOString();
     let link;
     if (modoLink === 'servidor') {
+      if (!(await codigo())) throw new Error('semcodigo');
       if (!navigator.onLine) throw new Error('offline');
       await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
       link = DADOS.linkDe(id);
