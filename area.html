@@ -169,7 +169,7 @@ button.stat:hover{border-color:var(--accent)}
 <section class="view" id="vPainel" hidden>
   <div class="greet">
     <div><h1 id="greetTitle"></h1><p id="greetSub"></p></div>
-    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn ghost" id="pLink" hidden>Enviar ficha por link</button><button class="btn main" id="pNova">+ Nova cliente</button></div>
+    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn ghost" id="pReceber" hidden>Receber ficha</button><button class="btn ghost" id="pLink" hidden>Enviar ficha por link</button><input type="file" id="pArq" accept=".txt,text/plain" hidden><button class="btn main" id="pNova">+ Nova cliente</button></div>
   </div>
   <div id="avisos"></div>
   <section class="panel" id="pLinkBox" hidden style="margin-bottom:16px"></section>
@@ -178,7 +178,7 @@ button.stat:hover{border-color:var(--accent)}
     <section class="panel"><h2>Em tratamento</h2><p>Clientes com medidas registradas. Toque para ver a evolução.</p><div id="emTrat"></div></section>
     <section class="panel"><h2>Atividade recente</h2><p>Últimas fichas e atendimentos.</p><div id="recentes"></div></section>
   </div>
-  <section class="panel" id="linksBox" hidden style="margin-top:16px"><h2>Fichas enviadas por link</h2><p>Quando a cliente responder, a ficha aparece aqui e no histórico dela.</p><div id="linksLista"></div></section>
+  <section class="panel" id="linksBox" hidden style="margin-top:16px"><h2>Fichas enviadas por link</h2><p id="linksDica">Quando a cliente responder, a ficha aparece aqui e no histórico dela.</p><div id="linksLista"></div></section>
 </section>
 
 <style>
@@ -215,6 +215,10 @@ button.stat:hover{border-color:var(--accent)}
     <section class="panel"><h2>Seu e-mail</h2>
       <p class="nota" style="margin:0">Recebe as fichas, os envios em lote e o código para recuperar o PIN ou a senha.</p>
       <div class="row"><div class="field"><label class="lbl" for="ajEmail">E-mail</label><input type="email" id="ajEmail" inputmode="email" autocomplete="email"></div><button class="btn ghost" id="ajEmailSalvar">Salvar</button></div>
+    </section>
+    <section class="panel" id="ajWaBox"><h2>Seu WhatsApp</h2>
+      <p class="nota" style="margin:0">Vai junto com as fichas por link, para a cliente achar a sua conversa na hora de devolver a ficha.</p>
+      <div class="row"><div class="field"><label class="lbl" for="ajWa">WhatsApp com DDD</label><input type="tel" id="ajWa" inputmode="tel" placeholder="(34) 99999-0000"></div><button class="btn ghost" id="ajWaSalvar">Salvar</button></div>
     </section>
     <section class="panel"><h2>Senha de segurança</h2>
       <p class="nota" style="margin:0">Troque a senha usada para recuperar o PIN e proteger os backups. Backups antigos continuam abrindo com a senha antiga.</p>
@@ -694,7 +698,7 @@ const spark = (serie, w = 84, h = 30) => {
 const deltaChip = (v, un) => v == null ? '' : `<span class="delta${v > 0 ? ' up' : v === 0 ? ' zero' : ''}">${sinal(v)} ${un}</span>`;
 function desenharPainel(){
   desenharAvisos();
-  $('#pLink').hidden = !DADOS.remotoAtivo; desenharLinks();
+  $('#pLink').hidden = !DADOS.linkAtivo; $('#pReceber').hidden = !(DADOS.linkAtivo && DADOS.modoLink === 'arquivo'); desenharLinks();
   const h = new Date().getHours(), nome = CONFIG.profissional;
   $('#greetTitle').innerHTML = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nome ? `, <em>${esc(nome)}</em>` : ''}`;
   const pend = fichas.filter(f => !F.avaliada(f)).length;
@@ -749,6 +753,7 @@ $('#avisos').addEventListener('click', e => { if (e.target.closest('[data-ir-dad
 async function desenharDados(){
   const aj = await DADOS.ajustes();
   $('#ajEmail').value = aj.emailPro || '';
+  $('#ajWa').value = aj.whatsapp || ''; $('#ajWaBox').hidden = !(DADOS.linkAtivo && DADOS.modoLink === 'arquivo');
   document.querySelectorAll('input[name="ajEnvio"]').forEach(i => { i.checked = i.value === aj.envio; i.disabled = !DADOS.emailAtivo; });
   $('#ajCliente').checked = !!aj.copiaCliente; $('#ajCliente').disabled = !DADOS.emailAtivo;
   $('#ajNota').textContent = !DADOS.emailAtivo ? 'O envio por e-mail está desligado neste modo de demonstração.'
@@ -792,6 +797,11 @@ $('#rsBtn').addEventListener('click', async () => {
     toast(`Backup restaurado: ${n} registros.`); $('#rsSenha').value = ''; $('#rsArq').value = '';
     await abrirApp(); irPara('dados');
   } catch (e) { toast(e.message === 'senha' ? 'Senha incorreta para este backup.' : 'Este arquivo não é um backup válido.'); }
+});
+$('#ajWaSalvar').addEventListener('click', async () => {
+  const v = $('#ajWa').value.trim(), d = v.replace(/\D/g, '');
+  if (v && (d.length < 10 || d.length > 13)) return toast('Confira o número com DDD.');
+  await DADOS.salvarAjustes({ whatsapp: v }); toast('WhatsApp salvo. Os próximos links já vão com ele.');
 });
 $('#ajEmailSalvar').addEventListener('click', async () => {
   const v = $('#ajEmail').value.trim();
@@ -1050,16 +1060,16 @@ $('#vForms').addEventListener('click', async e => {
 });
 
 /* =================== FICHA POR LINK =================== */
-const msgLink = (nome, proc, link) => `Olá${nome ? ', ' + String(nome).split(' ')[0] : ''}! Para agilizar o seu atendimento, preencha a sua ficha de anamnese (${proc}) por este link:\n${link}\n\nO link vale por ${CONFIG.linkDias || 7} dias. Qualquer dúvida, é só me chamar. 💕\n${CONFIG.studio}`;
+const msgLink = (nome, proc, link) => `Olá${nome ? ', ' + String(nome).split(' ')[0] : ''}! Para agilizar o seu atendimento, preencha a sua ficha de anamnese (${proc}) por este link:\n${link}\n\n${DADOS.modoLink === 'arquivo' ? 'No final, toque em “Enviar para ' + (CONFIG.profissional || 'mim') + '” e me mande o arquivo por aqui mesmo. ' : ''}O link vale por ${CONFIG.linkDias || 7} dias. Qualquer dúvida, é só me chamar. 💕\n${CONFIG.studio}`;
 const waLink = (tel, texto) => { const d = String(tel || '').replace(/\D/g, ''); const n = d.length >= 10 && d.length <= 11 ? '55' + d : d; return `https://wa.me/${n.length >= 12 ? n : ''}?text=${encodeURIComponent(texto)}`; };
 /* Mostra a escolha do procedimento e, depois, o link pronto para enviar */
 function seletorLink(box, cliente){
-  box.innerHTML = `<p>Escolha a ficha que ${cliente ? esc(String(cliente.nome).split(' ')[0]) : 'a cliente'} vai preencher no celular. O link vale por ${CONFIG.linkDias || 7} dias e só pode ser usado uma vez.</p>
+  box.innerHTML = `<p>Escolha a ficha que ${cliente ? esc(String(cliente.nome).split(' ')[0]) : 'a cliente'} vai preencher no celular. O link vale por ${CONFIG.linkDias || 7} dias${DADOS.modoLink === 'arquivo' ? '. No fim, ela te devolve a ficha trancada pelo WhatsApp, e você toca em <b>Receber ficha</b>' : ' e só pode ser usado uma vez'}.</p>
     ${cliente ? '' : `<div class="grid" style="margin-bottom:10px"><div class="field"><label class="lbl" for="lk_nome">Nome da cliente (opcional)</label><input type="text" id="lk_nome"></div><div class="field"><label class="lbl" for="lk_tel">WhatsApp (opcional)</label><input type="tel" inputmode="tel" id="lk_tel" placeholder="(00) 00000-0000"></div></div>`}
     <div class="pills">${F.PROCEDIMENTOS.map(p => `<button class="btn" data-lproc="${esc(p.slug)}">${esc(p.nome)}</button>`).join('')}</div>`;
   box.onclick = async e => {
     const b = e.target.closest('[data-lproc]'); if (!b) return;
-    if (!navigator.onLine) return toast('Para criar o link, o tablet precisa estar com internet.');
+    if (DADOS.modoLink === 'servidor' && !navigator.onLine) return toast('Para criar o link, o tablet precisa estar com internet.');
     b.disabled = true;
     const nomeLivre = cliente ? null : $('#lk_nome')?.value.trim(), telLivre = cliente ? null : $('#lk_tel')?.value.trim();
     try {
@@ -1083,22 +1093,34 @@ function seletorLink(box, cliente){
 function desenharLinks(){
   const box = $('#linksBox'); if (!box) return;
   const recentes = convites.filter(c => Date.now() - new Date(c.criado_em) < 30 * 864e5 && c.status !== 'cancelado');
-  box.hidden = !DADOS.remotoAtivo || !recentes.length;
+  box.hidden = !DADOS.linkAtivo || !recentes.length;
+  $('#linksDica').textContent = DADOS.modoLink === 'arquivo' ? 'Quando a cliente mandar o arquivo pelo WhatsApp, toque em “Receber ficha” e escolha o arquivo.' : 'Quando a cliente responder, a ficha aparece aqui e no histórico dela.';
   const est = c => c.status === 'recebido' ? '<span class="chip ok">Recebida</span>'
     : c.status === 'expirado' || (c.status === 'aguardando' && new Date(c.expira) < new Date()) ? '<span class="chip soft">Expirado</span>'
-    : `<span class="chip">Aguardando · até ${F.brDate(new Date(c.expira)).slice(0, 5)}</span>`;
+    : `<span class="chip">${c.modo === 'arquivo' ? 'Aguardando o arquivo' : 'Aguardando'} · até ${F.brDate(new Date(c.expira)).slice(0, 5)}</span>`;
   $('#linksLista').innerHTML = recentes.slice(0, 12).map(c => `<div class="rowbtn" style="cursor:default" data-conv="${esc(c.id)}">
     <span class="av">${esc(iniciais(c.cliente_nome || '?'))}</span>
     <span class="tx"><b>${esc(c.cliente_nome || 'Cliente nova')}</b><small>${esc(c.proc_nome)} · enviado em ${F.brDate(new Date(c.criado_em))}</small></span>
-    ${est(c)}${c.status === 'aguardando' ? '<button class="link" data-lact="copiar">Copiar link</button><button class="link" data-lact="cancelar">Cancelar</button>' : ''}</div>`).join('');
+    ${est(c)}${c.status === 'aguardando' ? '<button class="link" data-lact="copiar">Copiar link</button><button class="link" data-lact="cancelar">${c.modo === 'arquivo' ? 'Remover' : 'Cancelar'}</button>' : ''}</div>`).join('');
 }
 $('#linksLista').addEventListener('click', async e => {
   const b = e.target.closest('[data-lact]'); if (!b) return;
   const id = b.closest('[data-conv]').dataset.conv, c = convites.find(x => x.id === id);
-  if (b.dataset.lact === 'copiar') { try { await navigator.clipboard.writeText(msgLink(c.cliente_nome, c.proc_nome, DADOS.linkDe(id))); toast('Mensagem com o link copiada.'); } catch (err) { toast('Não foi possível copiar aqui.'); } }
+  if (b.dataset.lact === 'copiar') { try { await navigator.clipboard.writeText(msgLink(c.cliente_nome, c.proc_nome, c.link || DADOS.linkDe(id))); toast('Mensagem com o link copiada.'); } catch (err) { toast('Não foi possível copiar aqui.'); } }
   if (b.dataset.lact === 'cancelar') {
     if (!confirmar(b, 'Toque de novo')) return;
-    await DADOS.cancelarConvite(id); c.status = 'cancelado'; desenharLinks(); toast('Link cancelado. Ele não abre mais.');
+    await DADOS.cancelarConvite(id); c.status = 'cancelado'; desenharLinks(); toast(c.modo === 'arquivo' ? 'Link removido da lista.' : 'Link cancelado. Ele não abre mais.');
+  }
+});
+$('#pReceber').addEventListener('click', () => $('#pArq').click());
+$('#pArq').addEventListener('change', async () => {
+  const arq = $('#pArq').files[0]; $('#pArq').value = ''; if (!arq) return;
+  try {
+    const r = await DADOS.receberArquivo(await arq.text());
+    await carregarDados(); if (view === 'painel') desenharPainel();
+    toast(`Ficha de ${r.nome ? r.nome.split(' ')[0] : 'cliente'} recebida (${r.proc})${r.alertas.length ? ` · ${r.alertas.length} ${r.alertas.length === 1 ? 'ponto' : 'pontos'} de atenção` : ''}.`);
+  } catch (e) {
+    toast({ repetida: 'Essa ficha já tinha sido recebida.', chave: 'Esta ficha foi trancada para outro tablet. Se você trocou de tablet, restaure o backup.', invalido: 'Este arquivo não é uma ficha do app.' }[e.message] || 'Não foi possível abrir o arquivo.');
   }
 });
 $('#pLink').addEventListener('click', () => { const box = $('#pLinkBox'); box.hidden = !box.hidden; if (!box.hidden) { box.innerHTML = '<h2>Enviar ficha por link</h2><div class="procpick" style="margin:8px 0 0" id="pLinkPick"></div>'; seletorLink($('#pLinkPick'), null); } });
@@ -1181,7 +1203,7 @@ function abaResumo(c, body){
     <div class="acts">
       <button class="btn main" id="novoAt">Registrar atendimento</button>
       <button class="btn ghost" id="novaFicha">Nova ficha</button>
-      ${DADOS.remotoAtivo ? '<button class="btn ghost" id="envLink">Enviar link</button>' : ''}
+      ${DADOS.linkAtivo ? '<button class="btn ghost" id="envLink">Enviar link</button>' : ''}
     </div>
     <div class="procpick" id="linkpick" hidden></div>
     <div class="procpick" id="procpick" hidden>

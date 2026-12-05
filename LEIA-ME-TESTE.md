@@ -8,4 +8,10 @@ Esta versão começa com **clientes de exemplo** e **não envia e-mails**. Todo 
 4. Abra pelo ícone e navegue um pouco. Depois, ligue o **modo avião** e teste: o app continua abrindo e salvando.
 5. Na área da esteticista, crie qualquer PIN e senha. O e-mail pode ficar para depois.
 
+## Testar a ficha por link
+1. Em **Ajustes**, cadastre o seu WhatsApp.
+2. No **Painel**, toque em **Enviar ficha por link**, escolha um procedimento e mande o link para o seu celular.
+3. No celular, preencha, assine e toque em **Enviar para…**. Mande o arquivo para o WhatsApp que está no tablet.
+4. No tablet, salve o arquivo e toque em **Painel › Receber ficha**.
+
 Para a versão final, use o pacote completo com o `config.js` configurado (exemplos: false e o e-mail ativo).

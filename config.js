@@ -25,7 +25,7 @@ window.CONFIG = {
 
   // Link para a cliente preencher a ficha no celular dela (função api/remoto.js + Upstash Redis).
   // Deixe vazio para desligar.
-  remotoEndpoint: '',   // versão de teste: link a distância só funciona na Vercel
+  remotoEndpoint: '',   // vazio: a ficha por link volta pelo WhatsApp
   linkDias: 7,   // por quantos dias o link vale
 
   // true = começa com clientes de exemplo (só para demonstração)

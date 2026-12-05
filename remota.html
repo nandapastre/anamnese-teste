@@ -48,6 +48,8 @@ main{max-width:860px;margin:0 auto;padding:0 clamp(14px,3vw,32px) 130px}
 .done h2{font-size:30px;margin:0 0 8px}
 .done p{color:var(--muted);margin:0 auto 6px;max-width:440px}
 .done .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+.done .passos{text-align:left;display:inline-block;margin:18px auto 0;color:var(--ink);line-height:1.8}
+.done .cadeado{font-size:13.5px;margin-top:18px}
 </style>
 <main>
   <form id="f" novalidate autocomplete="off"></form>
@@ -55,7 +57,15 @@ main{max-width:860px;margin:0 auto;padding:0 clamp(14px,3vw,32px) 130px}
     <div class="mark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h2 id="doneTitle">Ficha enviada!</h2>
     <p id="doneMsg">Sua ficha foi enviada com segurança. Até breve!</p>
-    <div class="acts"><button type="button" class="btn ghost" id="copy">Baixar minha cópia</button></div>
+    <div id="passo" hidden>
+      <div class="acts"><button type="button" class="btn main" id="mandar">Enviar ficha</button></div>
+      <div id="manual" hidden>
+        <p class="passos">1. Baixe o arquivo da ficha.<br>2. Abra a conversa com <span data-prof></span> no WhatsApp.<br>3. Toque no clipe (📎) › <b>Documento</b> e escolha o arquivo baixado.</p>
+        <div class="acts"><button type="button" class="btn main" id="baixarArq">Baixar arquivo da ficha</button><a class="btn ghost" id="abrirWa" target="_blank" rel="noopener" hidden>Abrir conversa</a></div>
+      </div>
+      <p class="cadeado">🔒 A ficha vai trancada: só o app de <span data-prof></span> consegue abrir o arquivo.</p>
+    </div>
+    <div class="acts"><button type="button" class="btn ghost" id="copy">Baixar minha cópia (PDF)</button></div>
   </section>
   <section class="card done" id="aviso" hidden>
     <h2 id="avisoTitulo"></h2>
@@ -87,7 +97,12 @@ $('#brand').textContent = CONFIG.studio;
 $('#brandSub').textContent = CONFIG.subtitulo;
 document.title = `Ficha de anamnese · ${CONFIG.studio}`;
 UI.monograma();
-const id = location.hash.slice(1);
+const hash = location.hash.slice(1);
+const modoArquivo = hash.startsWith('f=');
+let id = modoArquivo ? null : hash, pacote = null;
+const prof = CONFIG.profissional || CONFIG.studio;
+document.querySelectorAll('[data-prof]').forEach(el => el.textContent = prof);
+$('#mandar').textContent = `Enviar para ${prof}`;
 
 function aviso(titulo, msg){
   $('#intro').hidden = true; $('#f').hidden = true; $('#bar').hidden = true;
@@ -101,7 +116,19 @@ async function post(body){
 }
 
 let convite = null, SECOES = [];
+async function descomprimir(txt){
+  const b = Uint8Array.from(atob(txt.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const st = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return JSON.parse(await new Response(st).text());
+}
 async function abrir(){
+  if (modoArquivo) {
+    try { pacote = await descomprimir(hash.slice(2)); } catch (e) { return aviso('Link incompleto', 'Parece que o link foi cortado. Peça um novo para a sua esteticista.'); }
+    if (!pacote?.e?.secoes || !pacote.k) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
+    if (pacote.x && Date.now() > new Date(pacote.x).getTime()) return aviso('Link expirado', 'Este link não vale mais. Peça um novo para a sua esteticista.');
+    id = pacote.i; convite = { estrutura: pacote.e, chave: pacote.k };
+    return montar();
+  }
   if (!CONFIG.remotoEndpoint || !/^[A-Za-z0-9_-]{24,64}$/.test(id)) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
   try {
     const r = await post({ acao: 'abrir', id });
@@ -111,6 +138,9 @@ async function abrir(){
     return aviso(e.status === 404 ? 'Link expirado' : 'Não foi possível abrir a ficha',
       e.status === 404 ? 'Este link não vale mais. Peça um novo para a sua esteticista.' : 'Confira a sua internet e tente de novo.');
   }
+  montar();
+}
+function montar(){
   SECOES = convite.estrutura.secoes;
   FICHA.usar([{ slug: 'remoto', nome: convite.estrutura.nome, grupo: convite.estrutura.grupo, secoes: SECOES, avaliacao: convite.estrutura.avaliacao }], convite.estrutura.termo);
   $('#procNome').textContent = convite.estrutura.nome; $('#procNome').hidden = false;
@@ -150,7 +180,7 @@ function validar(){
   if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return !first;
 }
-let copia = null;
+let copia = null, arquivo = null;
 $('#send').addEventListener('click', async () => {
   if (!convite) return;
   if (!validar()) return toast('Faltam alguns campos obrigatórios, marcados em vermelho.');
@@ -160,12 +190,25 @@ $('#send').addEventListener('click', async () => {
     const w = 600, h = Math.round(w * cv.height / cv.width), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, 0, 0, w, h);
     Object.assign(dados, { imagem: $('#imagem').checked, assinatura: c.toDataURL('image/png'), assinaturaProp: h / w });
     const criado_em = new Date().toISOString();
-    const cifrado = await CRIPTO.cifrar(convite.chave, { dados, criado_em });
-    await post({ acao: 'responder', id, cifrado });
     copia = { id, criado_em, procedimento: 'remoto', estrutura: convite.estrutura, dados, avaliacao: null };
     const primeiro = (dados.nome || '').split(' ')[0];
-    $('#doneTitle').textContent = primeiro ? `Obrigada, ${primeiro}!` : 'Ficha enviada!';
-    $('#doneMsg').textContent = `Sua ficha foi enviada com segurança para ${CONFIG.studio}. Até breve!`;
+    if (modoArquivo) {
+      const cifrado = await CRIPTO.cifrar(convite.chave, { dados, criado_em, estrutura: convite.estrutura });
+      const corpo = `FICHA DE ANAMNESE TRANCADA · ${CONFIG.studio}\nEste arquivo só abre no app de ${prof}. Não edite o conteúdo.\n\n` + JSON.stringify({ t: 'anamnese-ficha', v: 1, i: id, c: cifrado });
+      const nomeArq = `Ficha ${primeiro || 'cliente'} - ${convite.estrutura.nome}.txt`.replace(/[^\p{L}\p{N} ._-]/gu, '');
+      arquivo = new File([corpo], nomeArq, { type: 'text/plain' });
+      $('#doneTitle').textContent = primeiro ? `Quase lá, ${primeiro}!` : 'Quase lá!';
+      $('#doneMsg').textContent = `Sua ficha está pronta. Agora é só mandar para ${prof} pelo WhatsApp.`;
+      $('#passo').hidden = false;
+      const podeArquivo = navigator.canShare && navigator.canShare({ files: [arquivo] });
+      $('#mandar').parentElement.hidden = !podeArquivo; $('#manual').hidden = !!podeArquivo;
+      if (pacote.w) { $('#abrirWa').href = `https://wa.me/${pacote.w.length <= 11 ? '55' + pacote.w : pacote.w}?text=${encodeURIComponent('Oi! Segue a minha ficha de anamnese.')}`; $('#abrirWa').hidden = false; }
+    } else {
+      const cifrado = await CRIPTO.cifrar(convite.chave, { dados, criado_em });
+      await post({ acao: 'responder', id, cifrado });
+      $('#doneTitle').textContent = primeiro ? `Obrigada, ${primeiro}!` : 'Ficha enviada!';
+      $('#doneMsg').textContent = `Sua ficha foi enviada com segurança para ${CONFIG.studio}. Até breve!`;
+    }
     $('#f').hidden = true; $('#bar').hidden = true; $('#intro').hidden = true; $('#done').hidden = false; window.scrollTo({ top: 0 });
   } catch (e) {
     toast(e.status === 409 ? 'Esta ficha já tinha sido enviada.' : e.status === 404 ? 'Este link expirou. Peça um novo.' : 'Não foi possível enviar. Confira a internet e tente de novo.');
@@ -181,6 +224,20 @@ $('#copy').addEventListener('click', async () => {
   } catch (e) { if (e?.name === 'AbortError') return; }
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 });
+function enviado(){
+  $('#doneTitle').textContent = 'Ficha enviada!';
+  $('#doneMsg').textContent = `Prontinho. ${prof} vai receber a sua ficha. Até breve!`;
+  $('#passo').hidden = true;
+}
+$('#mandar').addEventListener('click', async () => {
+  try { await navigator.share({ files: [arquivo], text: 'Minha ficha de anamnese' }); enviado(); }
+  catch (e) { if (e?.name !== 'AbortError') { $('#mandar').parentElement.hidden = true; $('#manual').hidden = false; } }
+});
+$('#baixarArq').addEventListener('click', () => {
+  const url = URL.createObjectURL(arquivo), a = document.createElement('a'); a.href = url; a.download = arquivo.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Arquivo baixado. Agora anexe na conversa do WhatsApp.');
+});
+window.addEventListener('beforeunload', e => { if (arquivo && !$('#passo').hidden) { e.preventDefault(); e.returnValue = ''; } });
 abrir();
 }
 </script>

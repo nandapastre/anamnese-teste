@@ -167,6 +167,7 @@ window.DADOS = {
     await iniciar();
     const row = { id: reg.id, criado_em: reg.criado_em, dados: reg.dados, avaliacao: null, estrutura: reg.estrutura || FICHA.estruturaDe(reg.procedimento), origem: reg.origem || 'tablet', ...resumo(reg.procedimento, reg.dados, reg.estrutura) };
     if (reg.cliente_chave) row.cliente_chave = reg.cliente_chave;
+    if (reg.convite_id) row.convite_id = reg.convite_id;
     await gravar('fichas', row);
     if (!enviaEmail) return { email: null };
     const aj = await ajustes();
@@ -305,28 +306,71 @@ async function sincronizarLinks(){
   })().catch(e => { console.warn(e); return 0; }).finally(() => { sincronizando = null; });
   return sincronizando;
 }
+/* Link sem servidor: o formulário e o cadeado vão dentro do próprio link,
+   e a ficha volta trancada num arquivo que a cliente manda pelo WhatsApp. */
+const linkAtivo = !!(window.CRIPTO && window.CompressionStream && crypto.subtle);
+const modoLink = remotoAtivo ? 'servidor' : 'arquivo';
+const b64url = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function comprimir(obj){
+  const st = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate'));
+  return b64url(new Uint8Array(await new Response(st).arrayBuffer()));
+}
+/* Tira da estrutura o que a página da cliente não usa, para o link ficar menor */
+const enxuta = e => ({ nome: e.nome, grupo: e.grupo, avaliacao: e.avaliacao, evolucao: e.evolucao, termo: e.termo && e.termo !== FICHA.TERMO_PADRAO ? e.termo : undefined,
+  secoes: e.secoes.map(sec => ({ title: sec.title, hint: sec.hint || undefined, fields: sec.fields })) });
+
 Object.assign(window.DADOS, {
   remotoAtivo,
+  linkAtivo,
+  modoLink,
   sincronizarLinks,
   aoReceberLink(fn){ ouvintesLink.add(fn); return () => ouvintesLink.delete(fn); },
   async listarConvites(){ await iniciar(); return (await todos('convites')).sort((a, b) => b.criado_em.localeCompare(a.criado_em)); },
-  /* Cria o link no servidor e devolve o endereço para enviar à cliente */
+  /* Cria o link e devolve o endereço para enviar à cliente */
   async criarConvite(slug, cliente){
-    if (!remotoAtivo) throw new Error('desligado');
-    if (!navigator.onLine) throw new Error('offline');
+    if (!linkAtivo) throw new Error('desligado');
     const k = await chaves(), aj = await ajustes(), estrutura = FICHA.estruturaDe(slug);
     const id = CRIPTO.novoId(), dias = C.linkDias || 7, expira = new Date(Date.now() + dias * 864e5).toISOString();
-    await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
+    let link;
+    if (modoLink === 'servidor') {
+      if (!navigator.onLine) throw new Error('offline');
+      await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
+      link = DADOS.linkDe(id);
+    } else {
+      const pacote = { v: 1, i: id, x: expira, k: { kty: k.pub.kty, n: k.pub.n, e: k.pub.e }, w: (aj.whatsapp || '').replace(/\D/g, '') || undefined, e: enxuta(estrutura) };
+      link = new URL('remota.html', location.href).href + '#f=' + await comprimir(pacote);
+    }
     const conv = { id, slug, proc_nome: estrutura.nome, estrutura, cliente_chave: cliente?.chave || null, cliente_nome: cliente?.nome || null,
-      telefone: cliente?.telefone || null, criado_em: new Date().toISOString(), expira, status: 'aguardando' };
+      telefone: cliente?.telefone || null, criado_em: new Date().toISOString(), expira, status: 'aguardando', modo: modoLink, link };
     await gravar('convites', conv);
-    return { ...conv, link: DADOS.linkDe(id) };
+    return conv;
   },
   linkDe: id => new URL('remota.html#' + id, location.href).href,
   async cancelarConvite(id){
     const c = await um('convites', id); if (!c) return;
-    await postRemoto({ acao: 'apagar', ids: [id] }).catch(() => {});
+    if (c.modo !== 'arquivo') await postRemoto({ acao: 'apagar', ids: [id] }).catch(() => {});
     await gravar('convites', { ...c, status: 'cancelado' });
+  },
+  /* Abre o arquivo trancado que a cliente mandou pelo WhatsApp */
+  async receberArquivo(texto){
+    await iniciar();
+    const ini = texto.indexOf('{'); let pac;
+    try { pac = JSON.parse(texto.slice(ini)); } catch (e) { throw new Error('invalido'); }
+    if (ini < 0 || pac?.t !== 'anamnese-ficha' || !pac.c) throw new Error('invalido');
+    const k = await chaves(); let claro;
+    try { claro = await CRIPTO.decifrar(k.priv, pac.c); } catch (e) { throw new Error('chave'); }
+    const conv = pac.i ? await um('convites', pac.i) : null;
+    if (conv?.status === 'recebido') { const e = new Error('repetida'); e.conv = conv; throw e; }
+    const todas = await todos('fichas');
+    if (pac.i && todas.some(f => f.convite_id === pac.i)) throw new Error('repetida');
+    const estrutura = conv?.estrutura || (claro.estrutura && { ...claro.estrutura, termo: claro.estrutura.termo || FICHA.TERMO_PADRAO });
+    if (!estrutura) throw new Error('invalido');
+    const reg = { id: novoId(), criado_em: claro.criado_em || new Date().toISOString(), procedimento: conv?.slug || 'link', estrutura, dados: claro.dados,
+      avaliacao: null, origem: 'link', convite_id: pac.i || undefined, cliente_chave: conv?.cliente_chave || undefined };
+    const pdf = window.jspdf ? FICHA.buildPDF(reg).output('blob') : null;
+    await DADOS.salvarFicha(reg, pdf);
+    if (conv) await gravar('convites', { ...conv, status: 'recebido', ficha_id: reg.id, recebido_em: new Date().toISOString(), cliente_nome: conv.cliente_nome || claro.dados?.nome });
+    return { nome: claro.dados?.nome || '', proc: estrutura.nome, alertas: FICHA.alertas(estrutura.secoes, claro.dados), fichaId: reg.id };
   }
 });
 if (remotoAtivo) {
