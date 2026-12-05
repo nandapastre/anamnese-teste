@@ -1101,7 +1101,7 @@ function desenharLinks(){
   $('#linksLista').innerHTML = recentes.slice(0, 12).map(c => `<div class="rowbtn" style="cursor:default" data-conv="${esc(c.id)}">
     <span class="av">${esc(iniciais(c.cliente_nome || '?'))}</span>
     <span class="tx"><b>${esc(c.cliente_nome || 'Cliente nova')}</b><small>${esc(c.proc_nome)} · enviado em ${F.brDate(new Date(c.criado_em))}</small></span>
-    ${est(c)}${c.status === 'aguardando' ? '<button class="link" data-lact="copiar">Copiar link</button><button class="link" data-lact="cancelar">${c.modo === 'arquivo' ? 'Remover' : 'Cancelar'}</button>' : ''}</div>`).join('');
+    ${est(c)}${c.status === 'aguardando' ? `<button class="link" data-lact="copiar">Copiar link</button><button class="link" data-lact="cancelar">${c.modo === 'arquivo' ? 'Remover' : 'Cancelar'}</button>` : ''}</div>`).join('');
 }
 $('#linksLista').addEventListener('click', async e => {
   const b = e.target.closest('[data-lact]'); if (!b) return;
