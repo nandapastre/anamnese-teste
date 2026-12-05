@@ -1,6 +1,6 @@
 /* Service worker: guarda o app no tablet para ele abrir e funcionar sem internet.
    Ao mudar qualquer arquivo do app, aumente a VERSAO para o tablet baixar a atualização. */
-const VERSAO = 'anamnese-v14';
+const VERSAO = 'anamnese-v15';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -33,8 +33,18 @@ const ARQUIVOS = [
 ];
 
 const RECEBIDAS = 'anamnese-recebidas';
+/* Alguns servidores (como o Cloudflare Pages) redirecionam "area.html" para "/area".
+   O navegador não aceita uma resposta redirecionada vinda do cache numa navegação,
+   então guardamos sempre uma cópia "limpa" da página final. */
+const limpa = async r => (r && r.redirected)
+  ? new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers })
+  : r;
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(async u => {
+    const r = await fetch(new Request(u, { cache: 'reload' }));
+    if (!r.ok) throw new Error(u);
+    await c.put(u, await limpa(r));
+  }))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== RECEBIDAS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -58,7 +68,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   e.respondWith(caches.open(VERSAO).then(async cache => {
     const guardado = await cache.match(req, { ignoreSearch: true });
-    const rede = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => null);
-    return guardado || (await rede) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+    const rede = fetch(req, { cache: 'no-cache' }).then(async r => { if (r.ok) { const c = await limpa(r); cache.put(req, c.clone()); return c; } return r; }).catch(() => null);
+    return (await limpa(guardado)) || (await rede) || (req.mode === 'navigate' ? limpa(await cache.match('index.html')) : Response.error());
   }));
 });
