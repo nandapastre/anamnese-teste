@@ -1,6 +1,6 @@
 /* Service worker: guarda o app no tablet para ele abrir e funcionar sem internet.
    Ao mudar qualquer arquivo do app, aumente a VERSAO para o tablet baixar a atualização. */
-const VERSAO = 'anamnese-v6';
+const VERSAO = 'anamnese-v7';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -14,6 +14,7 @@ const ARQUIVOS = [
   'cenas.js',
   'dados.js',
   'pin.js',
+  'cripto.js',
   'vendor/jspdf.umd.min.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

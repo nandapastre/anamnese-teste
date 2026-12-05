@@ -114,6 +114,7 @@
   <button type="button" data-view="clientes"><span data-i="grupo"></span>Clientes</button>
   <button type="button" data-view="tratamentos"><span data-i="grafico"></span>Evolução</button>
   <button type="button" id="railNova"><span data-i="pessoa"></span>Cadastrar</button>
+  <button type="button" data-view="forms"><span data-i="lista"></span>Formulários</button>
   <button type="button" data-view="dados"><span data-i="ajustes"></span>Ajustes</button>
   <div class="sp"></div>
   <a href="index.html"><span data-i="casa"></span>Início</a>
@@ -168,14 +169,16 @@ button.stat:hover{border-color:var(--accent)}
 <section class="view" id="vPainel" hidden>
   <div class="greet">
     <div><h1 id="greetTitle"></h1><p id="greetSub"></p></div>
-    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn main" id="pNova">+ Nova cliente</button></div>
+    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn ghost" id="pLink" hidden>Enviar ficha por link</button><button class="btn main" id="pNova">+ Nova cliente</button></div>
   </div>
   <div id="avisos"></div>
+  <section class="panel" id="pLinkBox" hidden style="margin-bottom:16px"></section>
   <div class="stats" id="stats"></div>
   <div class="duo">
     <section class="panel"><h2>Em tratamento</h2><p>Clientes com medidas registradas. Toque para ver a evolução.</p><div id="emTrat"></div></section>
     <section class="panel"><h2>Atividade recente</h2><p>Últimas fichas e atendimentos.</p><div id="recentes"></div></section>
   </div>
+  <section class="panel" id="linksBox" hidden style="margin-top:16px"><h2>Fichas enviadas por link</h2><p>Quando a cliente responder, a ficha aparece aqui e no histórico dela.</p><div id="linksLista"></div></section>
 </section>
 
 <style>
@@ -253,6 +256,49 @@ button.stat:hover{border-color:var(--accent)}
     </section>
   </section>
 
+<!-- ---------- CAMADA: FORMULÁRIOS ---------- -->
+<style>
+.fgrp{margin-bottom:16px}
+.fgrp h2{font-size:24px;margin:0 0 10px;color:var(--deep)}
+.frow{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);margin-bottom:8px;flex-wrap:wrap}
+.frow.off{opacity:.6}
+.thumb{display:block;flex:none;width:58px;height:58px;border-radius:14px;overflow:hidden}
+.thumb svg{width:100%;height:100%;display:block}
+.frow .tx{flex:1;min-width:180px}
+.frow .tx b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:23px;font-weight:500;color:var(--deep);line-height:1.1}
+.frow .tx small{color:var(--muted);font-size:13.5px}
+.frow .bts{display:flex;gap:6px;flex-wrap:wrap}
+.frow .bts .btn{min-height:42px;font-size:14px;padding:0 14px}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px}
+.ed h2{font-size:30px;margin:0 0 14px;color:var(--deep)}
+.icos{display:flex;flex-wrap:wrap;gap:8px}
+.icos label{cursor:pointer;position:relative;display:block}
+.icos input{position:absolute;opacity:0}
+.icos .thumb{border:3px solid transparent;width:62px;height:62px}
+.icos input:checked+.thumb{border-color:var(--deep)}
+.icos input:focus-visible+.thumb{box-shadow:0 0 0 3px var(--soft)}
+.sece{border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;background:var(--bg)}
+.sece .sh{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.sece .sh .field{flex:1 1 220px}
+.ib{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--deep);display:inline-grid;place-items:center;cursor:pointer;flex:none}
+.ib:disabled{opacity:.35;cursor:default}
+.ib.del{color:var(--alert)}
+.qrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)}
+.qrow:first-of-type{border-top:0}
+.qrow .tx{flex:1;min-width:0}
+.qrow .tx b{display:block;font-weight:600;font-size:15px}
+.qrow .tx small{color:var(--muted);font-size:13px}
+.qrow .lk{font-size:12.5px;color:var(--muted)}
+.qed{background:var(--soft);border-radius:14px;padding:14px;margin:8px 0}
+.qed .row,.ed .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.adds{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.adds select{width:auto;min-width:220px}
+.edbar{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:14px 0 4px;background:linear-gradient(transparent,var(--card) 30%)}
+</style>
+<section class="view" id="vForms" hidden>
+  <div id="fmTela"></div>
+</section>
+
 <!-- ---------- CAMADA: CLIENTES ---------- -->
 <style>
 .chead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
@@ -315,6 +361,7 @@ button.stat:hover{border-color:var(--accent)}
 .newat .row,.newmed .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .procpick p{margin:0 0 10px;font-size:14px;color:var(--muted)}
 .procpick .btn{min-height:44px;font-size:14px;padding:0 16px;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.procpick .btn.main{background:var(--deep);border-color:var(--deep);color:var(--on)}
 .tl{list-style:none;margin:0;padding:0;position:relative}
 .tl::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:var(--line)}
 .ev{position:relative;padding:0 0 14px 30px}
@@ -376,6 +423,8 @@ details.resp summary{cursor:pointer;color:var(--deep);font-weight:600;padding:8p
 <script src="config.js"></script>
 <script src="ficha.js"></script>
 <script src="ui.js"></script>
+<script src="cenas.js"></script>
+<script src="cripto.js"></script>
 <script src="dados.js"></script>
 <script src="pin.js"></script>
 <script>
@@ -540,10 +589,11 @@ document.addEventListener('visibilitychange', () => {
 $('#lock').addEventListener('click', bloquear);
 
 /* =================== DADOS =================== */
-let fichas = [], atend = [], cadastros = [], medidas = [], clientes = [];
+let fichas = [], atend = [], cadastros = [], medidas = [], clientes = [], convites = [];
 let view = 'painel', atual = null, aba = 'resumo', aberta = null, filtro = 'todas', hashUsado = false, medSel = null;
 const FILTROS = [['todas','Todas'],['tratamento','Em tratamento'],['atencao','Com atenção'],['pendente','Fichas sem avaliação']];
-const nomeProc = slug => F.procedimento(slug)?.nome || slug;
+const nomesVistos = {};
+const nomeProc = slug => F.procedimento(slug)?.nome || nomesVistos[slug] || 'Procedimento';
 const dataDe = iso => iso.length === 10 ? new Date(iso + 'T12:00:00') : new Date(iso);
 const doMes = d => { const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); };
 const iniciais = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
@@ -551,19 +601,37 @@ const virg = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const sinal = v => (v > 0 ? '+' : v < 0 ? '−' : '') + virg(Math.abs(v));
 
 function travarDados(){
-  fichas = []; atend = []; cadastros = []; medidas = []; clientes = []; atual = null; aberta = null;
+  fichas = []; atend = []; cadastros = []; medidas = []; clientes = []; convites = []; atual = null; aberta = null;
   ['#list', '#detail', '#stats', '#emTrat', '#recentes'].forEach(s => $(s).innerHTML = '');
   $('#busca').value = '';
 }
 async function abrirApp(){
+  await FORMS_PRONTOS;
   show('vApp'); ultimoUso = Date.now();
   $('#filtros').innerHTML = FILTROS.map(([v, t], i) => `<label class="pill"><input type="radio" name="filtro" id="filtro_${i}" value="${v}"${v === filtro ? ' checked' : ''}><span>${t}</span></label>`).join('');
-  try { [fichas, atend, cadastros, medidas] = await Promise.all([DADOS.listarFichas(), DADOS.listarAtendimentos(), DADOS.listarClientes(), DADOS.listarMedidas()]); }
-  catch (e) { console.error(e); toast('Não foi possível carregar os dados.'); }
-  agrupar();
+  await carregarDados();
   if (location.hash === '#nova-cliente' && !hashUsado) { hashUsado = true; irPara('clientes'); return formCliente(null); }
   irPara('painel');
+  receberLinks();
 }
+async function carregarDados(){
+  try { [fichas, atend, cadastros, medidas, convites] = await Promise.all([DADOS.listarFichas(), DADOS.listarAtendimentos(), DADOS.listarClientes(), DADOS.listarMedidas(), DADOS.listarConvites()]); }
+  catch (e) { console.error(e); toast('Não foi possível carregar os dados.'); }
+  fichas.forEach(f => { if (f.proc_nome) nomesVistos[f.procedimento] = f.proc_nome; });
+  agrupar();
+}
+/* Busca as fichas preenchidas pelo link (quando há internet) */
+async function receberLinks(){
+  const n = await DADOS.sincronizarLinks();
+  if (n) await aposReceber(n);
+}
+async function aposReceber(n){
+  if (!aberto()) return;
+  await carregarDados();
+  toast(`${n} ${n === 1 ? 'ficha recebida' : 'fichas recebidas'} pelo link.`);
+  if (view === 'painel') desenharPainel(); else if (view === 'clientes' || view === 'tratamentos') { desenharLista(); if (atual) abrirCliente(atual, aba); }
+}
+DADOS.aoReceberLink(n => aposReceber(n));
 
 /* Junta cadastro, fichas, atendimentos e medidas por cliente */
 function agrupar(){
@@ -580,7 +648,7 @@ function agrupar(){
     const datas = [...c.fichas.map(f => dataDe(f.criado_em)), ...c.atend.map(a => dataDe(a.data)), ...c.medidas.map(x => dataDe(x.data)), ...(cad.criado_em ? [new Date(cad.criado_em)] : [])];
     const vistos = new Set(), alertas = [];
     c.fichas.forEach(f => (f.alertas || []).forEach(t => { if (!vistos.has(t)) { vistos.add(t); alertas.push({ t, proc: nomeProc(f.procedimento), d: dataDe(f.criado_em) }); } }));
-    const fTrat = c.fichas.find(f => F.procedimento(f.procedimento)?.evolucao);
+    const fTrat = c.fichas.find(f => f.evolucao ?? F.procedimento(f.procedimento)?.evolucao);
     return { ...c, nome: cad.nome || rec.nome, nascimento: cad.nascimento || rec.nascimento, telefone: cad.telefone || rec.telefone, email: cad.email || rec.email,
       ultima: datas.length ? new Date(Math.max(...datas)) : new Date(0), alertas,
       procs: [...new Set([...c.fichas.map(f => f.procedimento), ...c.atend.map(a => a.procedimento)])],
@@ -595,10 +663,12 @@ function irPara(v, opts = {}){
   view = v;
   $('#vPainel').hidden = v !== 'painel';
   $('#vDados').hidden = v !== 'dados';
-  $('#vClientes').hidden = v === 'painel' || v === 'dados';
+  $('#vForms').hidden = v !== 'forms';
+  $('#vClientes').hidden = v === 'painel' || v === 'dados' || v === 'forms';
   document.querySelectorAll('.rail [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'painel') desenharPainel();
   else if (v === 'dados') desenharDados();
+  else if (v === 'forms') { fm.edit = null; desenharForms(); }
   else {
     filtro = v === 'tratamentos' ? 'tratamento' : (opts.filtro || (filtro === 'tratamento' ? 'todas' : filtro));
     document.querySelectorAll('input[name="filtro"]').forEach(i => i.checked = i.value === filtro);
@@ -608,7 +678,7 @@ function irPara(v, opts = {}){
     else if (!atual) { const v1 = visiveis()[0]; if (v1 && matchMedia('(min-width:1001px)').matches) abrirCliente(v1.chave, v === 'tratamentos' ? 'evolucao' : 'resumo'); else $('#detail').innerHTML = '<div class="placeholder">Escolha uma cliente.</div>'; }
     if (opts.focar) $('#busca').focus();
   }
-  const el = v === 'painel' ? $('#vPainel') : v === 'dados' ? $('#vDados') : $('#vClientes'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  const el = v === 'painel' ? $('#vPainel') : v === 'dados' ? $('#vDados') : v === 'forms' ? $('#vForms') : $('#vClientes'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('.rail [data-view]').forEach(b => b.addEventListener('click', () => { atual = null; $('.layout').classList.remove('aberto'); irPara(b.dataset.view); }));
@@ -624,6 +694,7 @@ const spark = (serie, w = 84, h = 30) => {
 const deltaChip = (v, un) => v == null ? '' : `<span class="delta${v > 0 ? ' up' : v === 0 ? ' zero' : ''}">${sinal(v)} ${un}</span>`;
 function desenharPainel(){
   desenharAvisos();
+  $('#pLink').hidden = !DADOS.remotoAtivo; desenharLinks();
   const h = new Date().getHours(), nome = CONFIG.profissional;
   $('#greetTitle').innerHTML = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nome ? `, <em>${esc(nome)}</em>` : ''}`;
   const pend = fichas.filter(f => !F.avaliada(f)).length;
@@ -804,6 +875,234 @@ $('#ltEnviar').addEventListener('click', async () => {
 
 DADOS.aoMudarFila(() => { if (!aberto()) return; if (view === 'painel') desenharAvisos(); if (view === 'dados') desenharDados(); });
 
+/* =================== FORMULÁRIOS (editor) =================== */
+const fm = { lista: [], edit: null, original: null, qed: null };
+const TIPOS = { yesno: 'Sim / Não', text: 'Texto curto', textarea: 'Texto longo', radio: 'Escolha única', checks: 'Várias escolhas', date: 'Data', select: 'Lista', tel: 'Telefone', email: 'E-mail' };
+const ICONES = [['rosto','Montanhas'],['gota','Flores'],['pontos','Folhas'],['vasos','Noite'],['bota','Pedras'],['maos','Pôr do sol'],['fita','Dunas'],['silhueta','Campo']];
+const GRUPOS_N = { Facial: 'Faciais', Corporal: 'Corporais', Tratamento: 'Tratamentos' };
+const AV_N = { facial: 'Facial (fototipo, tipo de pele...)', vascular: 'Vascular (regiões, produto...)', corporal: 'Corporal (regiões, protocolo...)' };
+const BLOCOS_N = { saude: 'Saúde geral', facialObjetivo: 'Sobre a pele (queixa)', facialSaude: 'Saúde da pele', facialHabitos: 'Hábitos e cuidados com a pele', peelingExtra: 'Antes do peeling', microExtra: 'Antes do microagulhamento', vascular: 'Pernas e circulação', corporal: 'Objetivo e saúde corporal', lipedema: 'Sobre o lipedema', emagrecimento: 'Objetivo e rotina (emagrecimento)' };
+const TRAVADOS = ['nome', 'nascimento', 'telefone'];
+const novoQ = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const thumb = ic => `<span class="thumb">${(CENAS[ic] || CENAS.rosto)(300, 300)}</span>`;
+const nPerg = p => p.secoes.reduce((t, x) => t + x.fields.length, 0);
+
+function desenharForms(){
+  fm.lista = F.clone(F.TODOS);
+  if (fm.edit) return desenharEditor();
+  const grupos = ['Facial', 'Corporal', 'Tratamento'];
+  $('#fmTela').innerHTML = `<div class="chead"><div><h1>Formulários</h1><p>Crie e edite os procedimentos e as perguntas das fichas. As fichas já preenchidas não mudam.</p></div><button class="btn main" data-fm="novo">+ Novo procedimento</button></div>
+    ${grupos.map(g => `<section class="fgrp"><h2>${GRUPOS_N[g]}</h2>${fm.lista.filter(p => p.grupo === g).map(p => `<div class="frow${p.ativo === false ? ' off' : ''}" data-slug="${esc(p.slug)}">
+        ${thumb(p.icone)}<div class="tx"><b>${esc(p.nome)}</b><small>${nPerg(p)} perguntas · ${p.ativo === false ? 'oculto na home' : 'visível na home'}${p.evolucao ? ' · com evolução' : ''}</small></div>
+        <div class="bts"><button class="btn main" data-fm="editar">Editar</button><button class="btn ghost" data-fm="ativo">${p.ativo === false ? 'Mostrar' : 'Ocultar'}</button><button class="btn ghost" data-fm="dup">Duplicar</button>${p.padrao ? '' : '<button class="btn danger" data-fm="del">Excluir</button>'}</div></div>`).join('') || '<p class="hint">Nenhum procedimento nesta categoria.</p>'}</section>`).join('')}
+    <section class="panel"><h2>Termo de responsabilidade</h2><p class="nota" style="margin:0 0 10px">Aparece no fim de todas as fichas, antes da assinatura.</p>
+      <textarea id="fmTermo" style="min-height:140px">${esc(F.TERMO)}</textarea>
+      <div class="row" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-fm="termoPadrao">Usar texto padrão</button><button class="btn main" data-fm="termo">Salvar termo</button></div></section>`;
+}
+async function salvarLista(msg){ await DADOS.salvarFormularios(fm.lista); if (msg) toast(msg); }
+
+function desenharEditor(){
+  const p = fm.edit;
+  const secHTML = (sec, si) => {
+    const pess = sec.id === 'pessoais';
+    return `<div class="sece" data-si="${si}">
+      <div class="sh">
+        <div class="field"><label class="lbl" for="st_${si}">Título da seção</label><input type="text" id="st_${si}" data-campo="titulo" value="${esc(sec.title)}"></div>
+        ${pess ? '<span class="lk" style="padding-bottom:12px">Seção fixa</span>' : `<button class="ib" data-fm="secCima" aria-label="Subir seção"${si <= 1 ? ' disabled' : ''}>${icone('cima', 18)}</button><button class="ib" data-fm="secBaixo" aria-label="Descer seção"${si === p.secoes.length - 1 ? ' disabled' : ''}>${icone('baixo', 18)}</button><button class="ib del" data-fm="secDel" aria-label="Excluir seção">${icone('lixo', 18)}</button>`}
+      </div>
+      <div style="margin-top:8px">${sec.fields.map((f, qi) => fm.qed && fm.qed.si === si && fm.qed.qi === qi ? qedHTML() : `<div class="qrow" data-qi="${qi}">
+        <div class="tx"><b>${esc(f.label)}</b><small>${TIPOS[f.type] || f.type}${f.req ? ' · obrigatória' : ''}${f.alert ? ` · ponto de atenção: ${esc(f.alert)}` : ''}</small></div>
+        ${pess && TRAVADOS.includes(f.id) ? '<span class="lk">fixa</span>' : `<button class="ib" data-fm="qCima" aria-label="Subir"${qi === 0 ? ' disabled' : ''}>${icone('cima', 18)}</button><button class="ib" data-fm="qBaixo" aria-label="Descer"${qi === sec.fields.length - 1 ? ' disabled' : ''}>${icone('baixo', 18)}</button><button class="ib" data-fm="qEdit" aria-label="Editar">${icone('lapis', 18)}</button><button class="ib del" data-fm="qDel" aria-label="Excluir">${icone('lixo', 18)}</button>`}
+      </div>`).join('')}
+      ${fm.qed && fm.qed.si === si && fm.qed.qi == null ? qedHTML() : ''}</div>
+      <div class="adds"><button class="btn ghost" data-fm="qNova">+ Pergunta</button></div>
+    </div>`;
+  };
+  $('#fmTela').innerHTML = `<button class="link" data-fm="voltar">← Formulários</button>
+  <div class="ed">
+    <h2>${fm.original ? 'Editar procedimento' : 'Novo procedimento'}</h2>
+    <div class="grid">
+      <div class="field" data-f="fe_nome"><label class="lbl" for="fe_nome">Nome <span class="req">*</span></label><input type="text" id="fe_nome" value="${esc(p.nome)}"></div>
+      <div class="field"><label class="lbl" for="fe_grupo">Categoria</label><select id="fe_grupo">${Object.entries(GRUPOS_N).map(([k, t]) => `<option value="${k}"${p.grupo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field full"><label class="lbl" for="fe_desc">Descrição curta</label><input type="text" id="fe_desc" value="${esc(p.desc || '')}" placeholder="Ex.: Extração, higienização e hidratação"></div>
+      <div class="field"><label class="lbl" for="fe_av">Avaliação da profissional</label><select id="fe_av">${Object.entries(AV_N).map(([k, t]) => `<option value="${k}"${p.avaliacao === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><span class="lbl">Evolução</span><label class="check"><input type="checkbox" id="fe_evo"${p.evolucao ? ' checked' : ''}><span>Acompanhar peso e medidas</span></label></div>
+      <div class="field full"><span class="lbl">Ilustração</span><div class="icos">${ICONES.map(([k, t], i) => `<label title="${t}"><input type="radio" name="fe_ico" value="${k}" id="fe_ico_${i}"${p.icone === k ? ' checked' : ''}>${thumb(k)}</label>`).join('')}</div></div>
+    </div>
+    ${p.secoes.map(secHTML).join('')}
+    <div class="adds"><button class="btn ghost" data-fm="secNova">+ Seção em branco</button>
+      <select id="fe_bloco" aria-label="Adicionar bloco pronto"><option value="">+ Adicionar bloco pronto…</option>${Object.entries(BLOCOS_N).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
+    <div class="edbar">${fm.original?.padrao ? '<button class="btn ghost" data-fm="restaurar">Restaurar original</button>' : ''}<button class="btn ghost" data-fm="voltar">Cancelar</button><button class="btn main" data-fm="salvar">Salvar procedimento</button></div>
+  </div>`;
+}
+function qedHTML(){
+  const { si, qi } = fm.qed, f = qi == null ? { label: '', type: 'yesno', req: false } : fm.edit.secoes[si].fields[qi];
+  return `<div class="qed" id="qed">
+    <div class="grid">
+      <div class="field full" data-f="qe_label"><label class="lbl" for="qe_label">Pergunta <span class="req">*</span></label><input type="text" id="qe_label" value="${esc(f.label)}" placeholder="Ex.: Usa lentes de contato?"></div>
+      <div class="field"><label class="lbl" for="qe_tipo">Tipo de resposta</label><select id="qe_tipo">${['yesno','text','textarea','radio','checks','date'].map(k => `<option value="${k}"${f.type === k ? ' selected' : ''}>${TIPOS[k]}</option>`).join('')}</select></div>
+      <div class="field"><span class="lbl">&nbsp;</span><label class="check"><input type="checkbox" id="qe_req"${f.req ? ' checked' : ''}><span>Resposta obrigatória</span></label></div>
+      <div class="field full" data-tipo="radio checks" data-f="qe_ops"><label class="lbl" for="qe_ops">Opções (uma por linha)</label><textarea id="qe_ops" placeholder="Opção 1&#10;Opção 2">${esc((f.options || []).filter(o => o !== 'Outro' || !f.other).join('\n'))}</textarea>
+        <label class="check" data-tipo="checks"><input type="checkbox" id="qe_outro"${f.other ? ' checked' : ''}><span>Incluir "Outro" com campo para escrever</span></label></div>
+      <div class="field full" data-tipo="yesno"><label class="lbl" for="qe_more">Se a resposta for "Sim", pedir detalhes (opcional)</label><input type="text" id="qe_more" value="${esc(f.more || '')}" placeholder="Ex.: Qual? Desde quando?"></div>
+      <div class="field full" data-tipo="yesno"><label class="check"><input type="checkbox" id="qe_alert"${f.alert ? ' checked' : ''}><span>Mostrar em "Pontos de atenção" quando a resposta for "Sim"</span></label>
+        <input type="text" id="qe_alertTxt" value="${esc(f.alert || '')}" placeholder="Nome curto do alerta (ex.: Lentes de contato)"></div>
+    </div>
+    <div class="row"><button class="btn ghost" data-fm="qCancel">Cancelar</button><button class="btn main" data-fm="qSalvar">Salvar pergunta</button></div>
+  </div>`;
+}
+function ajustarQed(){
+  const t = $('#qe_tipo')?.value; if (!t) return;
+  document.querySelectorAll('#qed [data-tipo]').forEach(el => el.hidden = !el.dataset.tipo.split(' ').includes(t));
+  if ($('#qe_alertTxt')) $('#qe_alertTxt').hidden = !$('#qe_alert').checked;
+}
+/* Guarda o que foi digitado no topo e nos títulos antes de redesenhar */
+function lerEditor(){
+  const p = fm.edit; if (!p || !$('#fe_nome')) return;
+  p.nome = $('#fe_nome').value.trim(); p.grupo = $('#fe_grupo').value; p.desc = $('#fe_desc').value.trim();
+  p.avaliacao = $('#fe_av').value; p.evolucao = $('#fe_evo').checked;
+  p.icone = document.querySelector('input[name="fe_ico"]:checked')?.value || p.icone;
+  document.querySelectorAll('.sece').forEach(el => { const sec = p.secoes[+el.dataset.si]; const t = el.querySelector('[data-campo="titulo"]'); if (sec && t) sec.title = t.value.trim() || sec.title; });
+}
+function redesenhar(){ lerEditor(); desenharEditor(); ajustarQed(); $('#qe_label')?.focus(); }
+const mover = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
+
+$('#vForms').addEventListener('change', e => {
+  if (e.target.id === 'qe_tipo' || e.target.id === 'qe_alert') ajustarQed();
+  if (e.target.id === 'fe_bloco' && e.target.value) {
+    lerEditor(); const k = e.target.value, b = F.clone(F.BLOCOS[k]);
+    fm.edit.secoes.push({ id: k + '_' + Math.random().toString(36).slice(2, 6), title: b.title, hint: b.hint, fields: b.fields });
+    desenharEditor(); toast(`Bloco "${BLOCOS_N[k]}" adicionado.`);
+  }
+});
+$('#vForms').addEventListener('click', async e => {
+  const b = e.target.closest('[data-fm]'); if (!b) return;
+  const a = b.dataset.fm, row = b.closest('.frow'), slug = row?.dataset.slug;
+  const idx = slug ? fm.lista.findIndex(p => p.slug === slug) : -1;
+  const sece = b.closest('.sece'), si = sece ? +sece.dataset.si : null, qrow = b.closest('.qrow'), qi = qrow ? +qrow.dataset.qi : null;
+  switch (a) {
+    case 'novo': {
+      const base = F.padroes()[0];
+      fm.original = null; fm.qed = null;
+      fm.edit = { slug: 'p-' + Math.random().toString(36).slice(2, 8), nome: '', grupo: 'Facial', desc: '', icone: 'rosto', avaliacao: 'facial', evolucao: false, ativo: true, padrao: false,
+        secoes: [F.clone(base.secoes.find(x => x.id === 'pessoais')), F.clone(base.secoes.find(x => x.id === 'saude'))] };
+      desenharEditor(); window.scrollTo({ top: 0 }); $('#fe_nome').focus(); break;
+    }
+    case 'editar': fm.original = fm.lista[idx]; fm.edit = F.clone(fm.lista[idx]); fm.qed = null; desenharEditor(); window.scrollTo({ top: 0 }); break;
+    case 'ativo': fm.lista[idx].ativo = fm.lista[idx].ativo === false; await salvarLista(fm.lista[idx].ativo ? 'Procedimento visível na home.' : 'Procedimento oculto na home.'); desenharForms(); break;
+    case 'dup': { const c = F.clone(fm.lista[idx]); Object.assign(c, { slug: 'p-' + Math.random().toString(36).slice(2, 8), nome: c.nome + ' (cópia)', padrao: false });
+      fm.lista.splice(idx + 1, 0, c); await salvarLista('Procedimento duplicado.'); desenharForms(); break; }
+    case 'del':
+      if (!confirmar(b, 'Toque de novo')) return;
+      fm.lista.splice(idx, 1); await salvarLista('Procedimento excluído. As fichas antigas continuam guardadas.'); desenharForms(); break;
+    case 'termo': await DADOS.salvarTermo($('#fmTermo').value.trim()); toast('Termo salvo. Vale para as próximas fichas.'); break;
+    case 'termoPadrao': $('#fmTermo').value = F.TERMO_PADRAO; await DADOS.salvarTermo(null); toast('Texto padrão restaurado.'); break;
+    case 'voltar': fm.edit = null; fm.qed = null; desenharForms(); window.scrollTo({ top: 0 }); break;
+    case 'restaurar': {
+      if (!confirmar(b, 'Toque de novo para restaurar')) return;
+      const orig = F.padroes().find(x => x.slug === fm.edit.slug); if (!orig) return;
+      fm.edit = { ...orig, ativo: fm.edit.ativo }; fm.qed = null; desenharEditor(); toast('Original carregado. Toque em Salvar para confirmar.'); break;
+    }
+    case 'salvar': {
+      lerEditor(); const p = fm.edit;
+      if (!p.nome) { document.querySelector('[data-f="fe_nome"]').classList.add('bad'); return toast('Dê um nome ao procedimento.'); }
+      if (fm.qed) return toast('Salve ou cancele a pergunta que está editando.');
+      const vazias = p.secoes.filter(x => !x.fields.length); if (vazias.length) return toast(`A seção "${vazias[0].title}" está sem perguntas.`);
+      const i = fm.lista.findIndex(x => x.slug === p.slug);
+      if (i >= 0) fm.lista[i] = p; else fm.lista.push(p);
+      await salvarLista('Procedimento salvo.'); fm.edit = null; desenharForms(); window.scrollTo({ top: 0 }); break;
+    }
+    case 'secNova': lerEditor(); fm.edit.secoes.push({ id: 's' + Math.random().toString(36).slice(2, 7), title: 'Nova seção', fields: [] }); fm.qed = { si: fm.edit.secoes.length - 1, qi: null }; redesenhar(); break;
+    case 'secCima': lerEditor(); if (si > 1) mover(fm.edit.secoes, si, -1); desenharEditor(); break;
+    case 'secBaixo': lerEditor(); mover(fm.edit.secoes, si, 1); desenharEditor(); break;
+    case 'secDel':
+      if (!confirmar(b, 'Ok?')) return toast('Toque de novo para excluir a seção.');
+      lerEditor(); fm.edit.secoes.splice(si, 1); fm.qed = null; desenharEditor(); break;
+    case 'qNova': lerEditor(); fm.qed = { si, qi: null }; redesenhar(); break;
+    case 'qEdit': lerEditor(); fm.qed = { si, qi }; redesenhar(); break;
+    case 'qCancel': lerEditor(); fm.qed = null; desenharEditor(); break;
+    case 'qCima': lerEditor(); { const fs = fm.edit.secoes[si].fields; if (!(si === 0 && TRAVADOS.includes(fs[qi - 1]?.id))) mover(fs, qi, -1); } desenharEditor(); break;
+    case 'qBaixo': lerEditor(); mover(fm.edit.secoes[si].fields, qi, 1); desenharEditor(); break;
+    case 'qDel':
+      if (!confirmar(b, 'Ok?')) return toast('Toque de novo para excluir a pergunta.');
+      lerEditor(); fm.edit.secoes[si].fields.splice(qi, 1); desenharEditor(); break;
+    case 'qSalvar': {
+      const { si: s2, qi: q2 } = fm.qed, label = $('#qe_label').value.trim(), type = $('#qe_tipo').value;
+      if (!label) { document.querySelector('[data-f="qe_label"]').classList.add('bad'); return toast('Escreva a pergunta.'); }
+      const antigo = q2 == null ? {} : fm.edit.secoes[s2].fields[q2];
+      const f = { id: antigo.id || novoQ(), label, type, req: $('#qe_req').checked };
+      if (type === 'radio' || type === 'checks') {
+        const ops = $('#qe_ops').value.split('\n').map(x => x.trim()).filter(Boolean);
+        const outro = type === 'checks' && $('#qe_outro').checked;
+        if (ops.length + (outro ? 1 : 0) < 2) { document.querySelector('[data-f="qe_ops"]').classList.add('bad'); return toast('Coloque pelo menos duas opções.'); }
+        f.options = outro ? [...ops.filter(o => o !== 'Outro'), 'Outro'] : ops; if (outro) f.other = true; f.full = true;
+      }
+      if (type === 'textarea') f.full = true;
+      if (type === 'yesno') {
+        const more = $('#qe_more').value.trim(); if (more) f.more = more;
+        if ($('#qe_alert').checked) f.alert = $('#qe_alertTxt').value.trim() || label.replace(/\?$/, '').slice(0, 40);
+      }
+      lerEditor();
+      if (q2 == null) fm.edit.secoes[s2].fields.push(f); else fm.edit.secoes[s2].fields[q2] = f;
+      fm.qed = null; desenharEditor(); toast('Pergunta salva. Lembre de salvar o procedimento.'); break;
+    }
+  }
+});
+
+/* =================== FICHA POR LINK =================== */
+const msgLink = (nome, proc, link) => `Olá${nome ? ', ' + String(nome).split(' ')[0] : ''}! Para agilizar o seu atendimento, preencha a sua ficha de anamnese (${proc}) por este link:\n${link}\n\nO link vale por ${CONFIG.linkDias || 7} dias. Qualquer dúvida, é só me chamar. 💕\n${CONFIG.studio}`;
+const waLink = (tel, texto) => { const d = String(tel || '').replace(/\D/g, ''); const n = d.length >= 10 && d.length <= 11 ? '55' + d : d; return `https://wa.me/${n.length >= 12 ? n : ''}?text=${encodeURIComponent(texto)}`; };
+/* Mostra a escolha do procedimento e, depois, o link pronto para enviar */
+function seletorLink(box, cliente){
+  box.innerHTML = `<p>Escolha a ficha que ${cliente ? esc(String(cliente.nome).split(' ')[0]) : 'a cliente'} vai preencher no celular. O link vale por ${CONFIG.linkDias || 7} dias e só pode ser usado uma vez.</p>
+    ${cliente ? '' : `<div class="grid" style="margin-bottom:10px"><div class="field"><label class="lbl" for="lk_nome">Nome da cliente (opcional)</label><input type="text" id="lk_nome"></div><div class="field"><label class="lbl" for="lk_tel">WhatsApp (opcional)</label><input type="tel" inputmode="tel" id="lk_tel" placeholder="(00) 00000-0000"></div></div>`}
+    <div class="pills">${F.PROCEDIMENTOS.map(p => `<button class="btn" data-lproc="${esc(p.slug)}">${esc(p.nome)}</button>`).join('')}</div>`;
+  box.onclick = async e => {
+    const b = e.target.closest('[data-lproc]'); if (!b) return;
+    if (!navigator.onLine) return toast('Para criar o link, o tablet precisa estar com internet.');
+    b.disabled = true;
+    const nomeLivre = cliente ? null : $('#lk_nome')?.value.trim(), telLivre = cliente ? null : $('#lk_tel')?.value.trim();
+    try {
+      const conv = await DADOS.criarConvite(b.dataset.lproc, cliente ? { chave: cliente.chave, nome: cliente.nome, telefone: cliente.telefone } : (nomeLivre || telLivre ? { nome: nomeLivre, telefone: telLivre } : null));
+      convites.unshift(conv);
+      const nome = cliente?.nome || nomeLivre, tel = cliente?.telefone || telLivre, texto = msgLink(nome, conv.proc_nome, conv.link);
+      box.onclick = null;
+      box.innerHTML = `<p><b>Link criado!</b> Envie para ${nome ? esc(nome.split(' ')[0]) : 'a cliente'}:</p>
+        <input type="text" readonly value="${esc(conv.link)}" id="lk_url" style="margin-bottom:10px">
+        <div class="acts" style="margin:0">
+          <a class="btn main" href="${esc(waLink(tel, texto))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+          <button class="btn ghost" id="lk_copiar">Copiar mensagem</button>
+          ${navigator.share ? '<button class="btn ghost" id="lk_share">Compartilhar</button>' : ''}
+        </div>`;
+      $('#lk_copiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); toast('Mensagem copiada.'); } catch (err) { $('#lk_url').select(); toast('Selecione e copie o link.'); } };
+      $('#lk_share')?.addEventListener('click', () => navigator.share({ text: texto }).catch(() => {}));
+      if (view === 'painel') desenharLinks();
+    } catch (err) { toast(err.message === 'offline' ? 'Sem internet no momento.' : 'Não foi possível criar o link. Tente de novo.'); b.disabled = false; }
+  };
+}
+function desenharLinks(){
+  const box = $('#linksBox'); if (!box) return;
+  const recentes = convites.filter(c => Date.now() - new Date(c.criado_em) < 30 * 864e5 && c.status !== 'cancelado');
+  box.hidden = !DADOS.remotoAtivo || !recentes.length;
+  const est = c => c.status === 'recebido' ? '<span class="chip ok">Recebida</span>'
+    : c.status === 'expirado' || (c.status === 'aguardando' && new Date(c.expira) < new Date()) ? '<span class="chip soft">Expirado</span>'
+    : `<span class="chip">Aguardando · até ${F.brDate(new Date(c.expira)).slice(0, 5)}</span>`;
+  $('#linksLista').innerHTML = recentes.slice(0, 12).map(c => `<div class="rowbtn" style="cursor:default" data-conv="${esc(c.id)}">
+    <span class="av">${esc(iniciais(c.cliente_nome || '?'))}</span>
+    <span class="tx"><b>${esc(c.cliente_nome || 'Cliente nova')}</b><small>${esc(c.proc_nome)} · enviado em ${F.brDate(new Date(c.criado_em))}</small></span>
+    ${est(c)}${c.status === 'aguardando' ? '<button class="link" data-lact="copiar">Copiar link</button><button class="link" data-lact="cancelar">Cancelar</button>' : ''}</div>`).join('');
+}
+$('#linksLista').addEventListener('click', async e => {
+  const b = e.target.closest('[data-lact]'); if (!b) return;
+  const id = b.closest('[data-conv]').dataset.conv, c = convites.find(x => x.id === id);
+  if (b.dataset.lact === 'copiar') { try { await navigator.clipboard.writeText(msgLink(c.cliente_nome, c.proc_nome, DADOS.linkDe(id))); toast('Mensagem com o link copiada.'); } catch (err) { toast('Não foi possível copiar aqui.'); } }
+  if (b.dataset.lact === 'cancelar') {
+    if (!confirmar(b, 'Toque de novo')) return;
+    await DADOS.cancelarConvite(id); c.status = 'cancelado'; desenharLinks(); toast('Link cancelado. Ele não abre mais.');
+  }
+});
+$('#pLink').addEventListener('click', () => { const box = $('#pLinkBox'); box.hidden = !box.hidden; if (!box.hidden) { box.innerHTML = '<h2>Enviar ficha por link</h2><div class="procpick" style="margin:8px 0 0" id="pLinkPick"></div>'; seletorLink($('#pLinkPick'), null); } });
+
 /* =================== LISTA DE CLIENTES =================== */
 function visiveis(){
   const q = F.norm($('#busca').value), dig = q.replace(/\D/g, '');
@@ -882,7 +1181,9 @@ function abaResumo(c, body){
     <div class="acts">
       <button class="btn main" id="novoAt">Registrar atendimento</button>
       <button class="btn ghost" id="novaFicha">Nova ficha</button>
+      ${DADOS.remotoAtivo ? '<button class="btn ghost" id="envLink">Enviar link</button>' : ''}
     </div>
+    <div class="procpick" id="linkpick" hidden></div>
     <div class="procpick" id="procpick" hidden>
       <p>Escolha o procedimento. A ficha abre com os dados da cliente já preenchidos; é só entregar o tablet para ela.</p>
       <div class="pills">${F.PROCEDIMENTOS.map(p => `<button class="btn" data-proc="${esc(p.slug)}">${esc(p.nome)}</button>`).join('')}</div>
@@ -901,6 +1202,7 @@ function abaResumo(c, body){
     ${c.evo ? `<div class="sec"><h3>Evolução</h3><button class="rowbtn" data-ir="evolucao"><span class="tx"><b>${c.evo.totalCm ? `${sinal(c.evo.totalCm)} cm nas medidas` : 'Medidas registradas'}</b><small>${c.medidas.length} ${c.medidas.length === 1 ? 'medição' : 'medições'}${c.evo.peso ? ` · peso atual ${virg(c.evo.peso.fim)} kg` : ''}</small></span>${spark((c.evo.peso || c.evo.linhas[0])?.serie)}</button></div>` : ''}`;
   $('#novoAt').addEventListener('click', () => { $('#newat').hidden = false; $('#at_obs').focus(); });
   $('#novaFicha').addEventListener('click', () => $('#procpick').hidden = !$('#procpick').hidden);
+  $('#envLink')?.addEventListener('click', () => { const box = $('#linkpick'); box.hidden = !box.hidden; if (!box.hidden) seletorLink(box, c); });
   $('#procpick').addEventListener('click', e => { const b = e.target.closest('[data-proc]'); if (b) iniciarFicha(c, b.dataset.proc); });
   $('#atCancel').addEventListener('click', () => $('#newat').hidden = true);
   $('#atSave').addEventListener('click', () => salvarAtendimento(c));
@@ -1090,8 +1392,8 @@ function iniciarFicha(c, slug){
 const armados = new WeakSet();
 function confirmar(btn, texto){
   if (armados.has(btn)) return true;
-  armados.add(btn); const orig = btn.textContent; btn.textContent = texto;
-  setTimeout(() => { armados.delete(btn); if (btn.isConnected) btn.textContent = orig; }, 3500);
+  armados.add(btn); const orig = btn.innerHTML; btn.textContent = texto;
+  setTimeout(() => { armados.delete(btn); if (btn.isConnected) btn.innerHTML = orig; }, 3500);
   return false;
 }
 async function cliqueLinha(e){
@@ -1136,7 +1438,7 @@ async function alternarFicha(li){
   let r; try { r = await DADOS.obterFicha(li.dataset.ficha); } catch (e) { return toast('Não foi possível abrir a ficha.'); }
   if (!r) return;
   aberta = r;
-  const d = r.dados, av = F.avaliacaoDe(r.procedimento), quando = dataDe(r.criado_em), id = F.idade(d.nascimento, quando);
+  const d = r.dados, av = F.avaliacaoDe(r), quando = dataDe(r.criado_em), id = F.idade(d.nascimento, quando);
   const ans = (f, v) => `<div class="ans"><dt>${esc(f.label)}</dt><dd class="${f.alert && v && v.ans === 'Sim' ? 'hot' : ''}">${esc(f.id === 'nascimento' && id !== '' ? `${F.fmt(f, v)} (${id} anos)` : F.fmt(f, v))}</dd></div>`;
   const box = li.querySelector('[data-full]');
   box.innerHTML = `
@@ -1144,7 +1446,7 @@ async function alternarFicha(li){
       <div class="avbar"><span id="avStatus">${F.avaliada(r) ? 'Avaliação salva' : ''}</span><button class="btn main" data-act="avSave">Salvar avaliação</button></div></div>
     <details class="resp"><summary>Ver respostas da cliente</summary>
       <p class="hint" style="margin:4px 0 0">Preenchida em ${esc(F.brDateTime(quando))}</p>
-      ${F.secoes(r.procedimento).map(s => `<h5>${esc(s.title)}</h5><dl style="margin:0">${s.fields.filter(f => f.id !== 'nome').map(f => ans(f, d[f.id])).join('')}</dl>`).join('')}
+      ${F.secoesDe(r).map(s => `<h5>${esc(s.title)}</h5><dl style="margin:0">${s.fields.filter(f => f.id !== 'nome').map(f => ans(f, d[f.id])).join('')}</dl>`).join('')}
       <h5>Termo e assinatura</h5>
       <dl style="margin:0"><div class="ans"><dt>Aceite do termo</dt><dd>Sim, li e concordo</dd></div><div class="ans"><dt>Uso de imagem</dt><dd>${d.imagem ? 'Autorizado' : 'Não autorizado'}</dd></div></dl>
       ${typeof d.assinatura === 'string' && d.assinatura.startsWith('data:image/png') ? `<img class="sigimg" alt="Assinatura" src="${esc(d.assinatura)}">` : ''}
@@ -1158,7 +1460,7 @@ async function alternarFicha(li){
 }
 async function salvarAv(){
   if (!aberta) return;
-  const av = {}; F.avaliacaoDe(aberta.procedimento).fields.forEach(f => av[f.id] = ler(f));
+  const av = {}; F.avaliacaoDe(aberta).fields.forEach(f => av[f.id] = ler(f));
   try {
     await DADOS.salvarAvaliacao(aberta.id, av);
     aberta.avaliacao = av;

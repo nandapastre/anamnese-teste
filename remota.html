@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de Anamnese</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="fonts.css">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<style>
+.hero{position:relative;text-align:center;padding:52px 20px 26px}
+.hero .mono{font-size:46px;color:var(--accent)}
+.brand{font-size:clamp(17px,2.4vw,21px);line-height:1.2;margin:6px 0 0;color:var(--deep);letter-spacing:.24em;text-transform:uppercase}
+.hero .sub{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:11.5px;letter-spacing:.32em;text-transform:uppercase}
+.hero .sub::before,.hero .sub::after{content:"";width:18px;height:1px;background:currentColor;opacity:.6}
+.hero h1{font-size:clamp(34px,5vw,46px);line-height:1.05;margin:18px 0 6px;color:var(--deep)}
+.hero h1 em{font-family:Allura,'Brush Script MT',cursive;font-style:normal;font-weight:400;color:var(--accent);font-size:1.15em}
+.hero .proc{display:inline-flex;align-items:center;gap:8px;color:var(--deep);background:var(--soft);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+.intro{max-width:520px;margin:14px auto 0;color:var(--muted);font-size:15px}
+</style>
+<header class="hero">
+  <span class="mono" data-mono aria-hidden="true"></span>
+  <p class="brand" id="brand">Seu Studio</p>
+  <span class="sub" id="brandSub"></span>
+  <h1>Ficha de <em>anamnese</em></h1>
+  <span class="proc" id="procNome" hidden></span>
+  <p class="intro" id="intro">Carregando a sua ficha…</p>
+</header>
+
+<style>
+main{max-width:860px;margin:0 auto;padding:0 clamp(14px,3vw,32px) 130px}
+@media(min-width:700px){.card{padding:30px 30px}}
+.term{font-size:15px;background:var(--soft);border-radius:12px;padding:16px;margin:0 0 16px}
+.check{display:flex;gap:12px;align-items:flex-start;padding:8px 0;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;accent-color:var(--accent);margin-top:1px}
+.check.bad{color:var(--alert)}
+.sig{position:relative;border:1px dashed var(--accent);border-radius:12px;background:var(--field);margin-top:8px}
+.sig canvas{display:block;width:100%;height:180px;touch-action:none;cursor:crosshair}
+.sig .ph{position:absolute;left:0;right:0;bottom:26px;text-align:center;color:var(--muted);font-size:14px;pointer-events:none;border-top:1px solid var(--line);margin:0 24px;padding-top:6px}
+.sig.bad{border-color:var(--alert)}
+.sigbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:var(--muted)}
+.done{text-align:center;padding:44px 22px}
+.done .mark{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--accent)}
+.done h2{font-size:30px;margin:0 0 8px}
+.done p{color:var(--muted);margin:0 auto 6px;max-width:440px}
+.done .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+</style>
+<main>
+  <form id="f" novalidate autocomplete="off"></form>
+  <section class="card done" id="done" hidden>
+    <div class="mark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneTitle">Ficha enviada!</h2>
+    <p id="doneMsg">Sua ficha foi enviada com segurança. Até breve!</p>
+    <div class="acts"><button type="button" class="btn ghost" id="copy">Baixar minha cópia</button></div>
+  </section>
+  <section class="card done" id="aviso" hidden>
+    <h2 id="avisoTitulo"></h2>
+    <p id="avisoMsg"></p>
+  </section>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:center;gap:10px}
+</style>
+<div class="bar" id="bar" hidden>
+  <button type="button" class="btn main" id="send">Enviar ficha</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.SEM_SW = true;</script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="ficha.js"></script>
+<script src="ui.js"></script>
+<script src="cripto.js"></script>
+<script>
+{
+/* Página que a cliente abre no celular pelo link. Não guarda nada no aparelho dela:
+   a ficha é trancada com a chave do tablet e enviada para a caixa de entrada. */
+const $ = s => document.querySelector(s);
+const { esc, fieldHTML, ler, ligar, toast } = UI;
+$('#brand').textContent = CONFIG.studio;
+$('#brandSub').textContent = CONFIG.subtitulo;
+document.title = `Ficha de anamnese · ${CONFIG.studio}`;
+UI.monograma();
+const id = location.hash.slice(1);
+
+function aviso(titulo, msg){
+  $('#intro').hidden = true; $('#f').hidden = true; $('#bar').hidden = true;
+  $('#avisoTitulo').textContent = titulo; $('#avisoMsg').textContent = msg; $('#aviso').hidden = false;
+}
+async function post(body){
+  const r = await fetch(CONFIG.remotoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) { const e = new Error(j.erro || 'erro'); e.status = r.status; throw e; }
+  return j;
+}
+
+let convite = null, SECOES = [];
+async function abrir(){
+  if (!CONFIG.remotoEndpoint || !/^[A-Za-z0-9_-]{24,64}$/.test(id)) return aviso('Link inválido', 'Confira se o link está completo ou peça um novo para a sua esteticista.');
+  try {
+    const r = await post({ acao: 'abrir', id });
+    if (r.respondido) return aviso('Ficha já enviada', 'Esta ficha já foi preenchida e enviada. Obrigada!');
+    convite = r.convite;
+  } catch (e) {
+    return aviso(e.status === 404 ? 'Link expirado' : 'Não foi possível abrir a ficha',
+      e.status === 404 ? 'Este link não vale mais. Peça um novo para a sua esteticista.' : 'Confira a sua internet e tente de novo.');
+  }
+  SECOES = convite.estrutura.secoes;
+  FICHA.usar([{ slug: 'remoto', nome: convite.estrutura.nome, grupo: convite.estrutura.grupo, secoes: SECOES, avaliacao: convite.estrutura.avaliacao }], convite.estrutura.termo);
+  $('#procNome').textContent = convite.estrutura.nome; $('#procNome').hidden = false;
+  $('#intro').textContent = 'Responda com calma. Essas informações deixam o seu atendimento mais seguro e personalizado.';
+  const sectionHTML = s => `<section class="card"><h2>${esc(s.title)}</h2><p class="hint">${esc(s.hint || '')}</p><div class="grid">${s.fields.map(fieldHTML).join('')}</div></section>`;
+  $('#f').innerHTML = SECOES.map(sectionHTML).join('') + `<section class="card"><h2>Termo de responsabilidade</h2><p class="hint">Leia e assine para concluir.</p>
+  <p class="term">${esc(convite.estrutura.termo || FICHA.TERMO)}</p>
+  <label class="check" id="aceiteWrap"><input type="checkbox" id="aceite"><span>Li e concordo com o termo acima <span class="req">*</span></span></label>
+  <label class="check"><input type="checkbox" id="imagem"><span>Autorizo o uso de fotos de antes e depois nas redes sociais do studio (opcional)</span></label>
+  <span class="lbl" style="margin-top:14px">Assinatura <span class="req">*</span></span>
+  <div class="sig" id="sigWrap"><canvas id="sig" aria-label="Área de assinatura"></canvas><div class="ph">Assine aqui com o dedo</div></div>
+  <div class="sigbar"><span id="today"></span><button type="button" class="link" id="sigClear">Apagar assinatura</button></div></section>`;
+  $('#today').textContent = 'Data: ' + FICHA.brDate(new Date());
+  $('#bar').hidden = false;
+  ligar($('#f'));
+  assinatura();
+}
+
+let signed = false, cv, ctx;
+function assinatura(){
+  cv = $('#sig'); ctx = cv.getContext('2d');
+  let drawing = false, lastW = 0;
+  const size = () => { const r = cv.getBoundingClientRect(); if (!r.width || r.width === lastW) return; lastW = r.width; const dpr = window.devicePixelRatio || 1;
+    cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2A1820'; signed = false; };
+  const ro = new ResizeObserver(size); ro.observe(cv);
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x,y] = pos(e); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+0.1,y+0.1); ctx.stroke(); signed = true; $('#sigWrap').classList.remove('bad'); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; const [x,y] = pos(e); ctx.lineTo(x,y); ctx.stroke(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => cv.addEventListener(ev, () => drawing = false));
+  $('#sigClear').addEventListener('click', () => { const dpr = window.devicePixelRatio || 1; ctx.clearRect(0,0,cv.width/dpr,cv.height/dpr); signed = false; });
+}
+function validar(){
+  let first = null; const mark = el => { el.classList.add('bad'); first = first || el; };
+  SECOES.forEach(s => s.fields.forEach(f => { if (f.req && FICHA.isEmpty(f, ler(f))) mark(document.querySelector(`[data-f="${f.id}"]`)); }));
+  if (!$('#aceite').checked) mark($('#aceiteWrap'));
+  if (!signed) mark($('#sigWrap'));
+  if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return !first;
+}
+let copia = null;
+$('#send').addEventListener('click', async () => {
+  if (!convite) return;
+  if (!validar()) return toast('Faltam alguns campos obrigatórios, marcados em vermelho.');
+  const btn = $('#send'); btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const dados = {}; SECOES.forEach(s => s.fields.forEach(f => dados[f.id] = ler(f)));
+    const w = 600, h = Math.round(w * cv.height / cv.width), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, 0, 0, w, h);
+    Object.assign(dados, { imagem: $('#imagem').checked, assinatura: c.toDataURL('image/png'), assinaturaProp: h / w });
+    const criado_em = new Date().toISOString();
+    const cifrado = await CRIPTO.cifrar(convite.chave, { dados, criado_em });
+    await post({ acao: 'responder', id, cifrado });
+    copia = { id, criado_em, procedimento: 'remoto', estrutura: convite.estrutura, dados, avaliacao: null };
+    const primeiro = (dados.nome || '').split(' ')[0];
+    $('#doneTitle').textContent = primeiro ? `Obrigada, ${primeiro}!` : 'Ficha enviada!';
+    $('#doneMsg').textContent = `Sua ficha foi enviada com segurança para ${CONFIG.studio}. Até breve!`;
+    $('#f').hidden = true; $('#bar').hidden = true; $('#intro').hidden = true; $('#done').hidden = false; window.scrollTo({ top: 0 });
+  } catch (e) {
+    toast(e.status === 409 ? 'Esta ficha já tinha sido enviada.' : e.status === 404 ? 'Este link expirou. Peça um novo.' : 'Não foi possível enviar. Confira a internet e tente de novo.');
+  }
+  btn.disabled = false; btn.textContent = 'Enviar ficha';
+});
+$('#copy').addEventListener('click', async () => {
+  if (!copia || !window.jspdf) return;
+  const blob = FICHA.buildPDF(copia).output('blob'), nome = FICHA.nomeArquivo(copia);
+  try {
+    const file = new File([blob], nome, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nome }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+abrir();
+}
+</script>
+</body>
+</html>

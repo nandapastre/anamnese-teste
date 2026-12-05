@@ -19,6 +19,29 @@ O app funciona **direto no tablet, sem internet**. A internet só é usada para 
 - **Os PDFs das fichas também chegam por e-mail**, o que funciona como uma segunda cópia das fichas. Cadastros, atendimentos, avaliações e medidas ficam só no tablet e no backup.
 - **Cada aparelho tem os seus dados.** O que é registrado no tablet não aparece no celular. Para levar tudo para outro aparelho, use **Restaurar backup**.
 
+## Formulários (a esteticista cria e edita)
+Na área da esteticista, em **Formulários**:
+- **Criar procedimento:** nome, categoria (Faciais, Corporais ou Tratamentos), descrição, ilustração, tipo de avaliação e se acompanha a evolução das medidas.
+- **Perguntas:** dá para incluir, editar, reordenar e excluir. Os tipos de resposta são Sim/Não (com campo de detalhe opcional), texto curto, texto longo, escolha única, várias escolhas (com "Outro") e data. Cada pergunta pode ser **obrigatória**, e as de Sim/Não podem aparecer em **Pontos de atenção**.
+- **Blocos prontos:** Saúde geral, Saúde da pele, Pernas e circulação e outros entram com um toque.
+- Também dá para **ocultar** um procedimento da home, **duplicar** e **restaurar o original** dos procedimentos padrão.
+- **Termo de responsabilidade:** o texto é editável.
+- Cada ficha guarda a estrutura do dia em que foi preenchida. **Editar ou excluir perguntas não altera fichas antigas.**
+- Os formulários entram no backup.
+
+## Ficha por link (cliente preenche no celular)
+- Na área, em **Painel › Enviar ficha por link** (cliente nova) ou no **Resumo** de uma cliente (**Enviar link**), a esteticista escolhe o procedimento. O app cria o link e abre o **WhatsApp** com a mensagem pronta. Também dá para copiar ou compartilhar.
+- A cliente abre o link no celular, preenche, assina e envia. Ela pode baixar uma cópia.
+- **Segurança:** a ficha sai do celular da cliente **trancada com a chave do tablet**. O servidor só guarda a versão trancada, e só o tablet consegue abrir. Quando o tablet recebe a ficha, ela é apagada do servidor. A chave entra no backup, então guarde o backup.
+- O tablet busca as fichas novas sozinho quando está com internet: ao abrir o app e a cada 2 minutos. A esteticista recebe um e-mail avisando que chegou uma ficha. Depois de recebida, a ficha segue as regras de envio de Ajustes, como qualquer outra.
+- Cada link vale por 7 dias (`linkDias` no `config.js`) e só pode ser usado uma vez. No painel aparecem os links enviados e o status de cada um (aguardando, recebida, expirado), com a opção de cancelar.
+- **Precisa da Vercel com o Upstash Redis.** No GitHub Pages essa função não existe, e os botões de link ficam escondidos.
+
+### Configurar a caixa de entrada (Upstash Redis)
+1. Na Vercel, abra o projeto › **Storage** (ou Marketplace) › **Upstash** › **Redis** › Create, e conecte ao projeto. O plano gratuito basta.
+2. A Vercel cria sozinha as variáveis `KV_REST_API_URL` e `KV_REST_API_TOKEN`. A função `api/remoto.js` também aceita `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`.
+3. Publique de novo (Redeploy). Ela usa o mesmo `FICHA_TOKEN` do e-mail.
+
 ## Compartilhar pelo WhatsApp
 Na ficha recém-enviada, em cada ficha do histórico e no relatório de evolução, o botão **Compartilhar** abre o menu do tablet (WhatsApp, e-mail, AirDrop, Salvar em Arquivos...). Assim a Sabrina manda o PDF para a cliente pelo WhatsApp sem depender da Resend nem de domínio. No computador, o botão baixa o arquivo.
 
@@ -70,6 +93,7 @@ Depois de mudar qualquer arquivo, aumente a `VERSAO` no `sw.js` (por exemplo, de
 | `fonts/`, `fonts.css`, `vendor/` | Fontes e gerador de PDF guardados no app (funcionam sem internet) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | App instalável e funcionamento sem internet |
 | `api/enviar-ficha.js` | Função da Vercel que envia os e-mails (ficha, cópia para a cliente e lotes) |
+| `api/remoto.js`, `remota.html`, `cripto.js` | Ficha por link: caixa de entrada, página da cliente e criptografia |
 
 ## Personalizar
 - **Procedimentos e perguntas:** `PROCEDIMENTOS` e os blocos `M`, no `ficha.js`. Com `alert:'...'`, um "Sim" naquela pergunta aparece em "Pontos de atenção".

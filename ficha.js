@@ -143,8 +143,8 @@ const AV = {
   ...AV_COMUM.filter(f => f.id !== 'ativos')]
 };
 
-/* ---------- procedimentos (aparecem na home nesta ordem) ---------- */
-const PROCEDIMENTOS = [
+/* ---------- procedimentos padrão (a esteticista pode editar tudo em Formulários) ---------- */
+const PADRAO = [
   {slug:'limpeza-de-pele', nome:'Limpeza de pele', grupo:'Facial', desc:'Extração, higienização e hidratação', icone:'rosto', modulos:['pessoais','facialObjetivo','saude','facialSaude','facialHabitos'], avaliacao:'facial'},
   {slug:'peeling', nome:'Peeling', grupo:'Facial', desc:'Renovação com ácidos', icone:'gota', modulos:['pessoais','facialObjetivo','saude','facialSaude','peelingExtra','facialHabitos'], avaliacao:'facial'},
   {slug:'microagulhamento', nome:'Microagulhamento', grupo:'Facial', desc:'Indução de colágeno', icone:'pontos', modulos:['pessoais','facialObjetivo','saude','facialSaude','microExtra','facialHabitos'], avaliacao:'facial'},
@@ -168,15 +168,33 @@ const MEDIDAS = [
   {id:'panturrilhaD', label:'Panturrilha direita', un:'cm'}, {id:'panturrilhaE', label:'Panturrilha esquerda', un:'cm'},
   {id:'bracoD', label:'Braço direito', un:'cm'}, {id:'bracoE', label:'Braço esquerdo', un:'cm'}
 ];
-const PROC = Object.fromEntries(PROCEDIMENTOS.map(p => [p.slug, p]));
-const procedimento = slug => PROC[slug] || null;
-const secoes = slug => (PROC[slug]?.modulos || []).map(m => ({ id:m, ...M[m] }));
-const avaliacaoDe = slug => ({ id:'avaliacao', title:'Avaliação da profissional', fields: AV[PROC[slug]?.avaliacao] || AV_COMUM });
+const clone = o => JSON.parse(JSON.stringify(o));
+const expandir = p => ({ slug:p.slug, nome:p.nome, grupo:p.grupo, desc:p.desc, icone:p.icone, avaliacao:p.avaliacao, evolucao:!!p.evolucao, ativo:true, padrao:true,
+  secoes: p.modulos.map(m => ({ id:m, ...clone(M[m]) })) });
+const padroes = () => PADRAO.map(expandir);
+const TERMO_PADRAO = 'Declaro que as informações acima são verdadeiras e que não omiti dados sobre a minha saúde. Fui informada sobre o procedimento, seus cuidados e possíveis reações, e me comprometo a seguir as orientações pós-procedimento. Estou ciente de que devo avisar sobre qualquer mudança no meu estado de saúde antes de novas sessões. Autorizo o studio a guardar estes dados apenas para fins de atendimento, conforme a LGPD.';
 
+/* Definições em uso: começam com os padrões e podem ser trocadas pelas da esteticista */
+let LISTA = [], PROC = {}, TERMO = TERMO_PADRAO;
 const ALL = {};
-[...Object.values(M).flatMap(s => s.fields), ...Object.values(AV).flat()].forEach(f => ALL[f.id] = f);
-
-const TERMO = 'Declaro que as informações acima são verdadeiras e que não omiti dados sobre a minha saúde. Fui informada sobre o procedimento, seus cuidados e possíveis reações, e me comprometo a seguir as orientações pós-procedimento. Estou ciente de que devo avisar sobre qualquer mudança no meu estado de saúde antes de novas sessões. Autorizo o studio a guardar estes dados apenas para fins de atendimento, conforme a LGPD.';
+function usar(lista, termo){
+  LISTA = Array.isArray(lista) && lista.length ? lista : padroes();
+  PROC = Object.fromEntries(LISTA.map(p => [p.slug, p]));
+  for (const k in ALL) delete ALL[k];
+  [...Object.values(M).flatMap(x => x.fields), ...Object.values(AV).flat(), ...LISTA.flatMap(p => p.secoes.flatMap(x => x.fields))].forEach(f => ALL[f.id] = f);
+  TERMO = termo || TERMO_PADRAO;
+}
+usar();
+const procedimento = slug => PROC[slug] || null;
+const secoes = slug => PROC[slug]?.secoes || [];
+/* Cada ficha guarda uma "foto" da estrutura usada no dia: assim, editar o formulário não muda fichas antigas */
+const secoesDe = reg => reg?.estrutura?.secoes || secoes(reg?.procedimento);
+const nomeProcDe = reg => reg?.estrutura?.nome || PROC[reg?.procedimento]?.nome || '';
+const avaliacaoDe = x => {
+  const tipo = typeof x === 'string' ? PROC[x]?.avaliacao : (x?.estrutura?.avaliacao || x?.av_tipo || PROC[x?.procedimento]?.avaliacao);
+  return { id:'avaliacao', title:'Avaliação da profissional', fields: AV[tipo] || AV_COMUM };
+};
+const estruturaDe = slug => { const p = PROC[slug]; return p ? { nome:p.nome, grupo:p.grupo, avaliacao:p.avaliacao, evolucao:!!p.evolucao, secoes: clone(p.secoes), termo: TERMO } : null; };
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -207,26 +225,26 @@ function idade(nasc, ref = new Date()){
   if (ref.getMonth()+1 < m || (ref.getMonth()+1 === m && ref.getDate() < d)) a--;
   return a >= 0 && a < 120 ? a : '';
 }
-function alertas(slug, dados){
+function alertas(origem, dados){
   const out = [];
-  secoes(slug).forEach(s => s.fields.forEach(f => {
+  (Array.isArray(origem) ? origem : secoes(origem)).forEach(s => s.fields.forEach(f => {
     const v = dados[f.id];
     if (f.alert && v && v.ans === 'Sim') out.push(f.alert + (v.det ? `: ${v.det}` : ''));
   }));
   return out;
 }
-const avaliada = reg => { const av = reg.avaliacao; return !!av && avaliacaoDe(reg.procedimento).fields.some(f => !isEmpty(f, av[f.id])); };
+const avaliada = reg => { const av = reg.avaliacao; return !!av && avaliacaoDe(reg).fields.some(f => !isEmpty(f, av[f.id])); };
 function nomeArquivo(reg){
   const d = new Date(reg.criado_em);
   const safe = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim();
-  return `Anamnese ${safe(PROC[reg.procedimento]?.nome)} - ${safe(reg.dados.nome) || 'cliente'} - ${isoLocal(d)}.pdf`;
+  return `Anamnese ${safe(nomeProcDe(reg))} - ${safe(reg.dados.nome) || 'cliente'} - ${isoLocal(d)}.pdf`;
 }
 
 /* ---------- PDF ---------- */
 function buildPDF(reg){
   const C = window.CONFIG;
   const { jsPDF } = window.jspdf;
-  const dados = reg.dados, av = reg.avaliacao || {}, proc = PROC[reg.procedimento];
+  const dados = reg.dados, av = reg.avaliacao || {}, procNome = nomeProcDe(reg);
   const quando = new Date(reg.criado_em);
   const doc = new jsPDF({unit:'mm', format:'a4'});
   const W = 210, H = 297, Mg = 16, LBL = 62, VX = Mg + LBL + 4, VW = W - VX - Mg;
@@ -240,7 +258,7 @@ function buildPDF(reg){
   doc.setFont('times','italic'); doc.setFontSize(21); col(ACC); doc.text(C.studio, Mg, 15);
   doc.setFont('helvetica','normal'); doc.setFontSize(8); col(MUT); doc.setCharSpace(1.2); doc.text(C.subtitulo.toUpperCase(), Mg, 21.5); doc.setCharSpace(0);
   doc.setFont('helvetica','bold'); doc.setFontSize(10); col(INK); doc.text('FICHA DE ANAMNESE', W-Mg, 12.5, {align:'right'});
-  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); col(ACC); doc.text(proc ? proc.nome : '', W-Mg, 18, {align:'right'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); col(ACC); doc.text(procNome, W-Mg, 18, {align:'right'});
   doc.setFontSize(8.5); col(MUT); doc.text(`Preenchida em ${brDateTime(quando)}`, W-Mg, 23.5, {align:'right'});
   y = 44;
 
@@ -250,7 +268,7 @@ function buildPDF(reg){
   doc.text([id !== '' ? `${id} anos` : '', dados.telefone, dados.email].filter(Boolean).join('   |   '), Mg, y);
   y += 8;
 
-  const flags = alertas(reg.procedimento, dados);
+  const flags = alertas(secoesDe(reg), dados);
   doc.setFontSize(9.5);
   const flagLines = flags.flatMap(t => doc.splitTextToSize('•  ' + t, W - 2*Mg - 10));
   const boxH = flags.length ? 11 + flagLines.length * lh(9.5) + 3 : 12;
@@ -281,13 +299,13 @@ function buildPDF(reg){
     });
     y += 4;
   };
-  secoes(reg.procedimento).forEach(s => block(s, dados));
-  const avs = avaliacaoDe(reg.procedimento);
+  secoesDe(reg).forEach(s => block(s, dados));
+  const avs = avaliacaoDe(reg);
   if (avs.fields.some(f => !isEmpty(f, av[f.id]))) block(avs, av);
 
   title('Termo de responsabilidade');
   doc.setFont('helvetica','normal'); doc.setFontSize(9); col(INK);
-  const tl = doc.splitTextToSize(TERMO, W - 2*Mg); ensure(tl.length * lh(9) + 4); doc.text(tl, Mg, y); y += tl.length * lh(9) + 3;
+  const tl = doc.splitTextToSize(reg.estrutura?.termo || TERMO, W - 2*Mg); ensure(tl.length * lh(9) + 4); doc.text(tl, Mg, y); y += tl.length * lh(9) + 3;
   row('Aceite do termo', 'Sim, li e concordo');
   row('Uso de imagem', dados.imagem ? 'Autorizado' : 'Não autorizado');
   const sw = 70, sh = sw * (dados.assinaturaProp || 0.3);
@@ -381,6 +399,11 @@ function buildRelatorio(cliente, medidas, tratamento){
   return doc;
 }
 
-window.FICHA = { PROCEDIMENTOS, GRUPOS, MEDIDAS, resumoEvolucao, buildRelatorio, fmtNum, procedimento, secoes, avaliacaoDe, TERMO, ALL, fmt, isEmpty, idade, alertas, avaliada,
+window.FICHA = {
+  get PROCEDIMENTOS(){ return LISTA.filter(p => p.ativo !== false); },
+  get TODOS(){ return LISTA; },
+  get TERMO(){ return TERMO; },
+  TERMO_PADRAO, padroes, usar, secoesDe, nomeProcDe, estruturaDe, clone, BLOCOS: M, TIPOS_AVALIACAO: Object.keys(AV),
+  GRUPOS, MEDIDAS, resumoEvolucao, buildRelatorio, fmtNum, procedimento, secoes, avaliacaoDe, ALL, fmt, isEmpty, idade, alertas, avaliada,
   brDate, brDateTime, isoLocal, norm, chaveCliente, nomeArquivo, buildPDF };
 })();

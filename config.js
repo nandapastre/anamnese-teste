@@ -23,6 +23,11 @@ window.CONFIG = {
   emailEndpoint: '',   // versão de teste: sem envio de e-mail
   emailToken: 'troque-este-codigo',   // o mesmo valor de FICHA_TOKEN na Vercel
 
+  // Link para a cliente preencher a ficha no celular dela (função api/remoto.js + Upstash Redis).
+  // Deixe vazio para desligar.
+  remotoEndpoint: '',   // versão de teste: link a distância só funciona na Vercel
+  linkDias: 7,   // por quantos dias o link vale
+
   // true = começa com clientes de exemplo (só para demonstração)
   exemplos: true   // versão de teste: começa com clientes de exemplo
 };

@@ -145,6 +145,8 @@
 <script src="ficha.js"></script>
 <script src="ui.js"></script>
 <script src="cenas.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="cripto.js"></script>
 <script src="dados.js"></script>
 <script>
 {
@@ -169,18 +171,26 @@ $('#proArt').innerHTML = CENAS.banner();
 
 /* Camada 1: categorias */
 const qtd = g => FICHA.PROCEDIMENTOS.filter(p => p.grupo === g.grupo).length;
+function desenharCats(){
 $('#cats').innerHTML = FICHA.GRUPOS.map(g => `<a class="cat" href="#${g.id}">
   <span class="ic">${LINHA(g.icone, 38)}</span>
-  <span class="tx2"><b>${esc(g.nome)}</b><span>${esc(g.desc)}</span></span>
+  <span class="tx2"><b>${esc(g.nome)}</b><span>${esc(descGrupo(g))}</span></span>
   <small>${qtd(g)} ${qtd(g) === 1 ? 'opção' : 'opções'}</small>
   <span class="go">${icone('seta', 18)}</span></a>`).join('');
+}
+/* Descrição da categoria a partir dos procedimentos ativos (muda quando ela edita os formulários) */
+function descGrupo(g){
+  const nomes = FICHA.PROCEDIMENTOS.filter(p => p.grupo === g.grupo).map(p => p.nome);
+  if (!nomes.length) return 'Nenhum procedimento ativo';
+  return nomes.length <= 3 ? nomes.join(', ').replace(/, ([^,]*)$/, ' e $1') : `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
+}
 
 /* Camada 2: procedimentos de uma categoria */
 function mostrarCategoria(g){
   const procs = FICHA.PROCEDIMENTOS.filter(p => p.grupo === g.grupo);
   const [a, ...b] = g.nome === 'Tratamentos' ? ['Tratamentos', 'corporais'] : ['Procedimentos', g.nome.toLowerCase()];
   $('#catTitulo').innerHTML = `${esc(a)} <em>${esc(b.join(' '))}</em>`;
-  $('#catDesc').textContent = 'Toque no procedimento para abrir a ficha.';
+  $('#catDesc').textContent = procs.length ? 'Toque no procedimento para abrir a ficha.' : 'Nenhum procedimento ativo nesta categoria.';
   $('#catIc').innerHTML = LINHA(g.icone, 84);
   $('#tiles').innerHTML = procs.map(p => `<a class="tile" href="ficha.html#${esc(p.slug)}" data-slug="${esc(p.slug)}">
     <span class="art" aria-hidden="true">${(CENAS[p.icone] || CENAS.rosto)()}</span>
@@ -206,7 +216,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('.tile');
   if (t) { try { sessionStorage.setItem('anamnese-proc', t.dataset.slug); sessionStorage.removeItem('anamnese-prefill'); } catch (err) {} }
 });
-rota();
+FORMS_PRONTOS.then(() => { desenharCats(); rota(); });
 
 /* Aviso discreto quando há fichas esperando internet para ir por e-mail */
 function mostrarFila(e){

@@ -100,6 +100,7 @@ if (podeCompartilhar()) $('#copy').textContent = 'Compartilhar PDF';
 UI.monograma();
 $('#demoBar').hidden = DADOS.modo !== 'demo';
 
+FORMS_PRONTOS.then(() => {
 let slug = decodeURIComponent(location.hash.slice(1));
 if (!FICHA.procedimento(slug)) { try { slug = sessionStorage.getItem('anamnese-proc') || ''; } catch (e) {} }
 const proc = FICHA.procedimento(slug);
@@ -179,7 +180,7 @@ function iniciarFicha(){
       SECOES.forEach(s => s.fields.forEach(f => dados[f.id] = ler(f)));
       const sig = assinaturaPNG();
       Object.assign(dados, { imagem: $('#imagem').checked, assinatura: sig.png, assinaturaProp: sig.prop });
-      const reg = { id: DADOS.novoId(), criado_em: new Date().toISOString(), procedimento: slug, dados, avaliacao: null, cliente_chave: pre?.chave };
+      const reg = { id: DADOS.novoId(), criado_em: new Date().toISOString(), procedimento: slug, estrutura: FICHA.estruturaDe(slug), dados, avaliacao: null, cliente_chave: pre?.chave };
       const doc = FICHA.buildPDF(reg);
       const res = await DADOS.salvarFicha(reg, doc.output('blob'));
       ultimo = { reg, doc };
@@ -216,6 +217,7 @@ function iniciarFicha(){
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 }
+});
 }
 </script>
 </body>

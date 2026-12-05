@@ -8,19 +8,19 @@
 const C = window.CONFIG;
 const enviaEmail = !!C.emailEndpoint;
 
-function resumo(slug, d){
+function resumo(slug, d, estrutura){
   return { procedimento: slug, cliente_chave: FICHA.chaveCliente(d.nome, d.nascimento), nome: d.nome, nascimento: d.nascimento || null,
-    telefone: d.telefone, email: d.email || null, alertas: FICHA.alertas(slug, d) };
+    telefone: d.telefone, email: d.email || null, alertas: FICHA.alertas(estrutura?.secoes || slug, d) };
 }
 const novoId = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16); });
 
 /* ---------- banco local (IndexedDB), com reserva em memória ---------- */
-const STORES = ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila', 'meta'];
+const STORES = ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila', 'meta', 'convites'];
 let dbp = null, memoria = null;
 function abrir(){
   return new Promise((ok, no) => {
     try {
-      const r = indexedDB.open('anamnese', 1);
+      const r = indexedDB.open('anamnese', 2);
       r.onupgradeneeded = () => STORES.forEach(st => { if (!r.result.objectStoreNames.contains(st)) r.result.createObjectStore(st, { keyPath: 'id' }); });
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('bloqueado'));
     } catch (e) { no(e); }
@@ -101,6 +101,7 @@ function iniciar(){
       await setMeta('exemplos', true);
     }
     try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {}
+    FICHA.usar(await getMeta('formularios'), await getMeta('termo'));
   })();
 }
 
@@ -137,7 +138,7 @@ async function marcarEnviada(id){ const f = await um('fichas', id); if (f && !f.
 const emailValido = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
 /* Coloca a ficha na fila (para o studio e, se ativado, cópia para a cliente) */
 async function enfileirar(ficha, pdfB64, aj){
-  const base = { criado_em: ficha.criado_em, nome: ficha.dados?.nome || ficha.nome, procedimento: FICHA.procedimento(ficha.procedimento)?.nome || '',
+  const base = { criado_em: ficha.criado_em, nome: ficha.dados?.nome || ficha.nome, procedimento: FICHA.nomeProcDe(ficha),
     alertas: ficha.alertas, arquivo: FICHA.nomeArquivo(ficha), pdf: pdfB64, tentativas: 0 };
   await gravar('fila', { id: ficha.id, tipo: 'ficha', ...base });
   const email = ficha.dados?.email || ficha.email;
@@ -164,7 +165,7 @@ window.DADOS = {
   /* Ficha preenchida pela cliente. Retorna { email: true | 'fila' | null } */
   async salvarFicha(reg, pdfBlob){
     await iniciar();
-    const row = { id: reg.id, criado_em: reg.criado_em, dados: reg.dados, avaliacao: null, ...resumo(reg.procedimento, reg.dados) };
+    const row = { id: reg.id, criado_em: reg.criado_em, dados: reg.dados, avaliacao: null, estrutura: reg.estrutura || FICHA.estruturaDe(reg.procedimento), origem: reg.origem || 'tablet', ...resumo(reg.procedimento, reg.dados, reg.estrutura) };
     if (reg.cliente_chave) row.cliente_chave = reg.cliente_chave;
     await gravar('fichas', row);
     if (!enviaEmail) return { email: null };
@@ -207,7 +208,7 @@ window.DADOS = {
   processarFila, estadoFila,
   aoMudarFila(fn){ ouvintes.add(fn); return () => ouvintes.delete(fn); },
 
-  async listarFichas(){ await iniciar(); return (await todos('fichas')).map(({ dados, ...r }) => r).sort((a, b) => b.criado_em.localeCompare(a.criado_em)); },
+  async listarFichas(){ await iniciar(); return (await todos('fichas')).map(({ dados, estrutura, ...r }) => ({ ...r, proc_nome: estrutura?.nome, av_tipo: estrutura?.avaliacao, evolucao: estrutura?.evolucao })).sort((a, b) => b.criado_em.localeCompare(a.criado_em)); },
   async obterFicha(id){ await iniciar(); return um('fichas', id); },
   async salvarAvaliacao(id, avaliacao){ const f = await um('fichas', id); if (f) await gravar('fichas', { ...f, avaliacao }); },
   async excluirFicha(id){ await apagar('fichas', id); await apagar('fila', id); },
@@ -230,7 +231,8 @@ window.DADOS = {
   /* Backup: um arquivo .json criptografado com a senha de segurança */
   async exportarBackup(senha){
     await iniciar();
-    const dados = {}; for (const st of ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila']) dados[st] = await todos(st);
+    const dados = {}; for (const st of ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila', 'convites']) dados[st] = await todos(st);
+    dados.meta = (await todos('meta')).filter(m => ['formularios', 'termo', 'chaves', 'ajustes'].includes(m.id));
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
     const cifra = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chave(senha, salt), new TextEncoder().encode(JSON.stringify(dados)));
     await setMeta('ultimoBackup', new Date().toISOString());
@@ -243,13 +245,94 @@ window.DADOS = {
     let dados;
     try { const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(pacote.iv) }, await chave(senha, deB64(pacote.salt)), deB64(pacote.dados)); dados = JSON.parse(new TextDecoder().decode(claro)); }
     catch (e) { throw new Error('senha'); }
-    for (const st of ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila']) { await limpar(st); if (dados[st]?.length) await gravar(st, dados[st]); }
+    for (const st of ['fichas', 'clientes', 'atendimentos', 'medidas', 'fila', 'convites']) { await limpar(st); if (dados[st]?.length) await gravar(st, dados[st]); }
+    if (dados.meta?.length) await gravar('meta', dados.meta);
     await setMeta('exemplos', true);
+    FICHA.usar(await getMeta('formularios'), await getMeta('termo'));
     return Object.values(dados).reduce((t, a) => t + (a?.length || 0), 0);
   },
   ultimoBackup: () => getMeta('ultimoBackup'),
+
+  /* Formulários editados pela esteticista */
+  async salvarFormularios(lista){ await setMeta('formularios', lista); FICHA.usar(lista, FICHA.TERMO); },
+  async salvarTermo(texto){ await setMeta('termo', texto || null); FICHA.usar(FICHA.TODOS, texto); },
   async espaco(){ try { const e = await navigator.storage.estimate(); const p = await navigator.storage.persisted?.(); return { usado: e.usage, total: e.quota, persistente: !!p }; } catch (e) { return null; } }
 };
+
+/* ---------- fichas pelo link (cliente preenche no celular dela) ---------- */
+const remotoAtivo = !!C.remotoEndpoint;
+async function postRemoto(body){
+  const r = await fetch(C.remotoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: C.emailToken, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!(r.ok && j.ok)) throw new Error(j.erro || `HTTP ${r.status}`);
+  return j;
+}
+async function chaves(){
+  let k = await getMeta('chaves');
+  if (!k) { k = await CRIPTO.gerarPar(); await setMeta('chaves', k); }
+  return k;
+}
+const ouvintesLink = new Set();
+let sincronizando = null;
+async function sincronizarLinks(){
+  if (!remotoAtivo || !navigator.onLine || !window.CRIPTO) return 0;
+  if (sincronizando) return sincronizando;
+  sincronizando = (async () => {
+    await iniciar();
+    const pend = (await todos('convites')).filter(c => c.status === 'aguardando');
+    if (!pend.length) return 0;
+    const { respostas } = await postRemoto({ acao: 'buscar', ids: pend.map(c => c.id) });
+    const k = await chaves(); let n = 0;
+    for (const conv of pend) {
+      const resp = respostas[conv.id];
+      if (!resp) {
+        if (Date.now() > new Date(conv.expira).getTime() + 864e5) await gravar('convites', { ...conv, status: 'expirado' });
+        continue;
+      }
+      try {
+        const claro = await CRIPTO.decifrar(k.priv, resp);
+        const reg = { id: novoId(), criado_em: claro.criado_em || resp.recebido_em, procedimento: conv.slug, estrutura: conv.estrutura, dados: claro.dados, avaliacao: null, origem: 'link',
+          cliente_chave: conv.cliente_chave || undefined };
+        const pdf = window.jspdf ? FICHA.buildPDF(reg).output('blob') : null;
+        await DADOS.salvarFicha(reg, pdf);
+        await gravar('convites', { ...conv, status: 'recebido', ficha_id: reg.id, recebido_em: new Date().toISOString(), cliente_nome: conv.cliente_nome || claro.dados?.nome });
+        await postRemoto({ acao: 'apagar', ids: [conv.id] }).catch(() => {});
+        n++;
+      } catch (e) { console.error('Não foi possível abrir a ficha do link', e); }
+    }
+    if (n) ouvintesLink.forEach(fn => { try { fn(n); } catch (e) {} });
+    return n;
+  })().catch(e => { console.warn(e); return 0; }).finally(() => { sincronizando = null; });
+  return sincronizando;
+}
+Object.assign(window.DADOS, {
+  remotoAtivo,
+  sincronizarLinks,
+  aoReceberLink(fn){ ouvintesLink.add(fn); return () => ouvintesLink.delete(fn); },
+  async listarConvites(){ await iniciar(); return (await todos('convites')).sort((a, b) => b.criado_em.localeCompare(a.criado_em)); },
+  /* Cria o link no servidor e devolve o endereço para enviar à cliente */
+  async criarConvite(slug, cliente){
+    if (!remotoAtivo) throw new Error('desligado');
+    if (!navigator.onLine) throw new Error('offline');
+    const k = await chaves(), aj = await ajustes(), estrutura = FICHA.estruturaDe(slug);
+    const id = CRIPTO.novoId(), dias = C.linkDias || 7, expira = new Date(Date.now() + dias * 864e5).toISOString();
+    await postRemoto({ acao: 'criar', id, dias, convite: { procedimento: estrutura.nome, estrutura, chave: k.pub, destino: aj.emailPro || undefined, expira } });
+    const conv = { id, slug, proc_nome: estrutura.nome, estrutura, cliente_chave: cliente?.chave || null, cliente_nome: cliente?.nome || null,
+      telefone: cliente?.telefone || null, criado_em: new Date().toISOString(), expira, status: 'aguardando' };
+    await gravar('convites', conv);
+    return { ...conv, link: DADOS.linkDe(id) };
+  },
+  linkDe: id => new URL('remota.html#' + id, location.href).href,
+  async cancelarConvite(id){
+    const c = await um('convites', id); if (!c) return;
+    await postRemoto({ acao: 'apagar', ids: [id] }).catch(() => {});
+    await gravar('convites', { ...c, status: 'cancelado' });
+  }
+});
+if (remotoAtivo) {
+  addEventListener('online', () => sincronizarLinks());
+  setInterval(() => { if (navigator.onLine && document.visibilityState === 'visible') sincronizarLinks(); }, 120000);
+}
 
 /* Download de arquivo (funciona no app e também na prévia do Claude) */
 let dl = null;
@@ -273,6 +356,7 @@ window.compartilhar = async (blob, filename, texto) => {
   await baixar(blob, filename); return 'baixado';
 };
 
-/* Ao abrir qualquer página: prepara o banco e tenta enviar o que estiver na fila */
-iniciar().then(() => processarFila());
+/* Ao abrir qualquer página: prepara o banco, carrega os formulários e tenta enviar o que estiver na fila */
+window.FORMS_PRONTOS = iniciar().catch(e => console.error(e));
+window.FORMS_PRONTOS.then(() => { processarFila(); sincronizarLinks(); });
 })();
