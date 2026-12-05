@@ -364,11 +364,21 @@ Object.assign(window.DADOS, {
   /* Abre o arquivo trancado que a cliente mandou pelo WhatsApp */
   async receberArquivo(texto){
     await iniciar();
-    const ini = texto.indexOf('{'); let pac;
-    try { pac = JSON.parse(texto.slice(ini)); } catch (e) { throw new Error('invalido'); }
-    if (ini < 0 || pac?.t !== 'anamnese-ficha' || !pac.c) throw new Error('invalido');
-    const k = await chaves(); let claro;
-    try { claro = await CRIPTO.decifrar(pac.c.alg === 'ec' ? k.ec.priv : k.priv, pac.c); } catch (e) { throw new Error('chave'); }
+    let pac, claro;
+    const m = texto.match(/ANAMNESE-DADOS:([A-Za-z0-9+\/=\s]+):FIM/);
+    if (m) {
+      /* PDF que a cliente mandou: os dados vêm guardados dentro dele */
+      try { const bin = atob(m[1].replace(/\s/g, '')); pac = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); } catch (e) { throw new Error('invalido'); }
+      if (pac?.t !== 'anamnese-ficha' || !pac.f?.dados) throw new Error('invalido');
+      claro = pac.f;
+    } else {
+      if (texto.startsWith('%PDF')) throw new Error('pdfcomum');
+      const ini = texto.indexOf('{');
+      try { pac = JSON.parse(texto.slice(ini)); } catch (e) { throw new Error('invalido'); }
+      if (ini < 0 || pac?.t !== 'anamnese-ficha' || !pac.c) throw new Error('invalido');
+      const k = await chaves();
+      try { claro = await CRIPTO.decifrar(pac.c.alg === 'ec' ? k.ec.priv : k.priv, pac.c); } catch (e) { throw new Error('chave'); }
+    }
     const conv = pac.i ? await um('convites', pac.i) : null;
     if (conv?.status === 'recebido') { const e = new Error('repetida'); e.conv = conv; throw e; }
     const todas = await todos('fichas');

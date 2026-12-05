@@ -247,7 +247,7 @@ function buildPDF(reg){
   const { jsPDF } = window.jspdf;
   const dados = reg.dados, av = reg.avaliacao || {}, procNome = nomeProcDe(reg);
   const quando = new Date(reg.criado_em);
-  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const doc = new jsPDF({unit:'mm', format:'a4', compress:true});
   const W = 210, H = 297, Mg = 16, LBL = 62, VX = Mg + LBL + 4, VW = W - VX - Mg;
   const ACC = C.corAcento, INK = C.corTinta, MUT = [156,122,118], RED = [178,58,58];
   const lh = pt => pt * 0.3528 * 1.35;
@@ -343,7 +343,7 @@ function resumoEvolucao(medidas){
 }
 function buildRelatorio(cliente, medidas, tratamento){
   const C = window.CONFIG, { jsPDF } = window.jspdf, r = resumoEvolucao(medidas);
-  const doc = new jsPDF({unit:'mm', format:'a4'}), W = 210, Mg = 16;
+  const doc = new jsPDF({unit:'mm', format:'a4', compress:true}), W = 210, Mg = 16;
   const ACC = C.corAcento, INK = C.corTinta, MUT = [156,122,118], OK = [78,122,91];
   const col = c => doc.setTextColor(...c);
   doc.setFillColor(247,228,223); doc.rect(0,0,W,32,'F');

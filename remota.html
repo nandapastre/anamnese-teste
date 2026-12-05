@@ -60,10 +60,10 @@ main{max-width:860px;margin:0 auto;padding:0 clamp(14px,3vw,32px) 130px}
     <div id="passo" hidden>
       <div class="acts"><button type="button" class="btn main" id="mandar">Enviar ficha</button></div>
       <div id="manual" hidden>
-        <p class="passos">1. Baixe o arquivo da ficha.<br>2. Abra a conversa com <span data-prof></span> no WhatsApp.<br>3. Toque no clipe (📎) › <b>Documento</b> e escolha o arquivo baixado.</p>
-        <div class="acts"><button type="button" class="btn main" id="baixarArq">Baixar arquivo da ficha</button><a class="btn ghost" id="abrirWa" target="_blank" rel="noopener" hidden>Abrir conversa</a></div>
+        <p class="passos">1. Baixe o arquivo da ficha.<br>2. Abra a conversa com <span data-prof></span> no WhatsApp.<br>3. Toque no clipe (📎) › <b>Documento</b> e escolha o PDF baixado.</p>
+        <div class="acts"><button type="button" class="btn main" id="baixarArq">Baixar a ficha (PDF)</button><a class="btn ghost" id="abrirWa" target="_blank" rel="noopener" hidden>Abrir conversa</a></div>
       </div>
-      <p class="cadeado">🔒 A ficha vai trancada: só o app de <span data-prof></span> consegue abrir o arquivo.</p>
+      <p class="cadeado">A ficha vai em PDF. Ela fica salva no seu celular também, como a sua cópia.</p>
     </div>
     <div class="acts"><button type="button" class="btn ghost" id="copy">Baixar minha cópia (PDF)</button></div>
   </section>
@@ -201,11 +201,12 @@ $('#send').addEventListener('click', async () => {
     copia = { id, criado_em, procedimento: 'remoto', estrutura: convite.estrutura, dados, avaliacao: null };
     const primeiro = (dados.nome || '').split(' ')[0];
     if (modoArquivo) {
-      const conteudo = { dados, criado_em, estrutura: convite.estrutura };
-      const cifrado = convite.q ? await CRIPTO.cifrarEC(convite.q, conteudo) : await CRIPTO.cifrar(convite.chave, conteudo);
-      const corpo = `FICHA DE ANAMNESE TRANCADA · ${CONFIG.studio}\nEste arquivo só abre no app de ${prof}. Não edite o conteúdo.\n\n` + JSON.stringify({ t: 'anamnese-ficha', v: 1, i: id, c: cifrado });
-      const nomeArq = `Ficha ${primeiro || 'cliente'} - ${convite.estrutura.nome}.txt`.replace(/[^\p{L}\p{N} ._-]/gu, '');
-      arquivo = new File([corpo], nomeArq, { type: 'text/plain' });
+      /* PDF legível, com os dados da ficha guardados dentro dele para o app importar */
+      const doc = FICHA.buildPDF(copia), bytes = new TextEncoder().encode(JSON.stringify({ t: 'anamnese-ficha', v: 2, i: id, f: { dados, criado_em, estrutura: convite.estrutura } }));
+      let b = ''; for (let k = 0; k < bytes.length; k += 32768) b += String.fromCharCode(...bytes.subarray(k, k + 32768));
+      doc.addMetadata('ANAMNESE-DADOS:' + btoa(b) + ':FIM', 'https://anamnese.app/ficha/');
+      const nomeArq = `Ficha ${primeiro || 'cliente'} - ${convite.estrutura.nome}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, '');
+      arquivo = new File([doc.output('blob')], nomeArq, { type: 'application/pdf' });
       $('#doneTitle').textContent = primeiro ? `Quase lá, ${primeiro}!` : 'Quase lá!';
       $('#doneMsg').textContent = `Sua ficha está pronta. Agora é só mandar para ${prof} pelo WhatsApp.`;
       $('#passo').hidden = false;
@@ -226,7 +227,7 @@ $('#send').addEventListener('click', async () => {
 });
 $('#copy').addEventListener('click', async () => {
   if (!copia || !window.jspdf) return;
-  const blob = FICHA.buildPDF(copia).output('blob'), nome = FICHA.nomeArquivo(copia);
+  const blob = arquivo || FICHA.buildPDF(copia).output('blob'), nome = arquivo?.name || FICHA.nomeArquivo(copia);
   try {
     const file = new File([blob], nome, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nome }); return; }
@@ -244,7 +245,7 @@ $('#mandar').addEventListener('click', async () => {
 });
 $('#baixarArq').addEventListener('click', () => {
   const url = URL.createObjectURL(arquivo), a = document.createElement('a'); a.href = url; a.download = arquivo.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-  toast('Arquivo baixado. Agora anexe na conversa do WhatsApp.');
+  toast('PDF baixado. Agora anexe na conversa do WhatsApp.');
 });
 window.addEventListener('beforeunload', e => { if (arquivo && !$('#passo').hidden) { e.preventDefault(); e.returnValue = ''; } });
 abrir();

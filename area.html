@@ -169,7 +169,7 @@ button.stat:hover{border-color:var(--accent)}
 <section class="view" id="vPainel" hidden>
   <div class="greet">
     <div><h1 id="greetTitle"></h1><p id="greetSub"></p></div>
-    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn ghost" id="pReceber" hidden>Receber ficha</button><button class="btn ghost" id="pLink" hidden>Enviar ficha por link</button><input type="file" id="pArq" accept=".txt,text/plain" hidden><button class="btn main" id="pNova">+ Nova cliente</button></div>
+    <div class="acts"><button class="btn ghost" id="pBuscar">Buscar cliente</button><button class="btn ghost" id="pReceber" hidden>Receber ficha</button><button class="btn ghost" id="pLink" hidden>Enviar ficha por link</button><input type="file" id="pArq" accept=".pdf,application/pdf,.txt,text/plain" hidden><button class="btn main" id="pNova">+ Nova cliente</button></div>
   </div>
   <div id="avisos"></div>
   <section class="panel" id="pLinkBox" hidden style="margin-bottom:16px"></section>
@@ -1079,7 +1079,7 @@ const msgLink = (nome, proc, link) => `Olá${nome ? ', ' + String(nome).split(' 
 const waLink = (tel, texto) => { const d = String(tel || '').replace(/\D/g, ''); const n = d.length >= 10 && d.length <= 11 ? '55' + d : d; return `https://wa.me/${n.length >= 12 ? n : ''}?text=${encodeURIComponent(texto)}`; };
 /* Mostra a escolha do procedimento e, depois, o link pronto para enviar */
 function seletorLink(box, cliente){
-  box.innerHTML = `<p>Escolha a ficha que ${cliente ? esc(String(cliente.nome).split(' ')[0]) : 'a cliente'} vai preencher no celular. O link vale por ${CONFIG.linkDias || 7} dias${DADOS.modoLink === 'arquivo' ? '. No fim, ela te devolve a ficha trancada pelo WhatsApp, e você toca em <b>Receber ficha</b>' : ' e só pode ser usado uma vez'}.</p>
+  box.innerHTML = `<p>Escolha a ficha que ${cliente ? esc(String(cliente.nome).split(' ')[0]) : 'a cliente'} vai preencher no celular. O link vale por ${CONFIG.linkDias || 7} dias${DADOS.modoLink === 'arquivo' ? '. No fim, ela te devolve a ficha em PDF pelo WhatsApp, e você toca em <b>Receber ficha</b>' : ' e só pode ser usado uma vez'}.</p>
     ${cliente ? '' : `<div class="grid" style="margin-bottom:10px"><div class="field"><label class="lbl" for="lk_nome">Nome da cliente (opcional)</label><input type="text" id="lk_nome"></div><div class="field"><label class="lbl" for="lk_tel">WhatsApp (opcional)</label><input type="tel" inputmode="tel" id="lk_tel" placeholder="(00) 00000-0000"></div></div>`}
     <div class="pills">${F.PROCEDIMENTOS.map(p => `<button class="btn" data-lproc="${esc(p.slug)}">${esc(p.nome)}</button>`).join('')}</div>`;
   box.onclick = async e => {
@@ -1109,7 +1109,7 @@ function desenharLinks(){
   const box = $('#linksBox'); if (!box) return;
   const recentes = convites.filter(c => Date.now() - new Date(c.criado_em) < 30 * 864e5 && c.status !== 'cancelado');
   box.hidden = !DADOS.linkAtivo || !recentes.length;
-  $('#linksDica').textContent = DADOS.modoLink === 'arquivo' ? 'Quando o arquivo chegar no WhatsApp, segure o dedo sobre ele, toque em Compartilhar e escolha o app “Anamnese”. Ou salve o arquivo e use “Receber ficha”.' : 'Quando a cliente responder, a ficha aparece aqui e no histórico dela.';
+  $('#linksDica').textContent = DADOS.modoLink === 'arquivo' ? 'Quando o PDF chegar no WhatsApp, segure o dedo sobre ele, toque em Compartilhar e escolha o app “Anamnese”. Ou salve o PDF e use “Receber ficha”.' : 'Quando a cliente responder, a ficha aparece aqui e no histórico dela.';
   const est = c => c.status === 'recebido' ? '<span class="chip ok">Recebida</span>'
     : c.status === 'expirado' || (c.status === 'aguardando' && new Date(c.expira) < new Date()) ? '<span class="chip soft">Expirado</span>'
     : `<span class="chip">${c.modo === 'arquivo' ? 'Aguardando o arquivo' : 'Aguardando'} · até ${F.brDate(new Date(c.expira)).slice(0, 5)}</span>`;
@@ -1134,7 +1134,7 @@ async function importarFicha(texto){
     await carregarDados(); if (view === 'painel') desenharPainel();
     toast(`Ficha de ${r.nome ? r.nome.split(' ')[0] : 'cliente'} recebida (${r.proc})${r.alertas.length ? ` · ${r.alertas.length} ${r.alertas.length === 1 ? 'ponto' : 'pontos'} de atenção` : ''}.`);
   } catch (e) {
-    toast({ repetida: 'Essa ficha já tinha sido recebida.', chave: 'Esta ficha foi trancada para outro tablet. Se você trocou de tablet, restaure o backup.', invalido: 'Este arquivo não é uma ficha do app.' }[e.message] || 'Não foi possível abrir o arquivo.');
+    toast({ repetida: 'Essa ficha já tinha sido recebida.', chave: 'Esta ficha foi trancada para outro tablet. Se você trocou de tablet, restaure o backup.', invalido: 'Este arquivo não é uma ficha do app.', pdfcomum: 'Este PDF não veio de um link de ficha, então o app não consegue ler.' }[e.message] || 'Não foi possível abrir o arquivo.');
   }
 }
 $('#pArq').addEventListener('change', async () => {
