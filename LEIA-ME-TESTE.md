@@ -12,6 +12,6 @@ Esta versão começa com **clientes de exemplo** e **não envia e-mails**. Todo 
 1. Em **Ajustes**, cadastre o seu WhatsApp.
 2. No **Painel**, toque em **Enviar ficha por link**, escolha um procedimento e mande o link para o seu celular.
 3. No celular, preencha, assine e toque em **Enviar para…**. Mande o arquivo para o WhatsApp que está no tablet.
-4. No tablet, salve o arquivo e toque em **Painel › Receber ficha**.
+4. No tablet, segure o dedo sobre o arquivo no WhatsApp › **Compartilhar** › app **Anamnese**, e digite o PIN. (O app precisa estar instalado pelo Chrome. Se já estava instalado, desinstale e instale de novo.) Outra opção: salvar o arquivo e tocar em **Painel › Receber ficha**.
 
 Para a versão final, use o pacote completo com o `config.js` configurado (exemplos: false e o e-mail ativo).

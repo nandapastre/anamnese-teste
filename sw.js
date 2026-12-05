@@ -1,6 +1,6 @@
 /* Service worker: guarda o app no tablet para ele abrir e funcionar sem internet.
    Ao mudar qualquer arquivo do app, aumente a VERSAO para o tablet baixar a atualização. */
-const VERSAO = 'anamnese-v10';
+const VERSAO = 'anamnese-v11';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -32,16 +32,29 @@ const ARQUIVOS = [
   'fonts/manrope-latin-700-normal.woff2'
 ];
 
+const RECEBIDAS = 'anamnese-recebidas';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== RECEBIDAS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 /* Primeiro responde com o que está guardado (rápido e funciona offline);
    se houver internet, atualiza a cópia guardada em segundo plano. */
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
+  /* Ficha compartilhada pelo WhatsApp (Compartilhar › Anamnese): guarda o arquivo
+     trancado e abre a área. Ele só é importado depois que a esteticista digita o PIN. */
+  if (req.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/receber-ficha')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData(), cache = await caches.open(RECEBIDAS);
+        for (const f of fd.getAll('ficha')) if (f && f.size) await cache.put(new Request(`recebida/${Date.now()}-${Math.random().toString(36).slice(2)}`), new Response(await f.text()));
+      } catch (err) {}
+      return Response.redirect(new URL('area.html#receber', location.href).href, 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   e.respondWith(caches.open(VERSAO).then(async cache => {
     const guardado = await cache.match(req, { ignoreSearch: true });
