@@ -1,6 +1,6 @@
 /* Service worker: guarda o app no tablet para ele abrir e funcionar sem internet.
    Ao mudar qualquer arquivo do app, aumente a VERSAO para o tablet baixar a atualização. */
-const VERSAO = 'anamnese-v16';
+const VERSAO = 'anamnese-v17';
 const ARQUIVOS = [
   './',
   'index.html',

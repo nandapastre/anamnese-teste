@@ -65,6 +65,18 @@ const M = {
   {id:'produtos', label:'O que você usa no dia a dia?', type:'checks', full:true, options:['Sabonete facial','Tônico','Hidratante','Sérum / vitamina C','Ácidos','Protetor solar','Maquiagem','Nada']},
   {id:'marcas', label:'Marcas ou produtos (se lembrar)', type:'textarea', full:true}
  ]},
+ /* --- versões para o público masculino --- */
+ saudeM: {title:'Saúde geral', hint:'Responda todas as perguntas. Se marcar “Sim”, conte um pouquinho mais.', fields:[]},
+ facialSaudeM: {title:'Saúde da pele', fields:[]},
+ barba: {title:'Barba e barbear', fields:[
+  R('barbear','Com que frequência você faz a barba?',['Todos os dias','Algumas vezes por semana','Raramente','Uso barba']),
+  R('comoBarbeia','Como costuma fazer?',['Lâmina','Máquina ou aparador','No barbeiro','Não faço']),
+  yn('barbeouHoje','Fez a barba nas últimas 24 horas?', {req:true, alert:'Barbeado nas últimas 24 h'}),
+  yn('foliculite','Tem pelos encravados ou bolinhas depois de barbear (foliculite)?', {req:true, more:'Onde?', alert:'Foliculite / pelos encravados'}),
+  yn('irritacaoBarba','A pele arde, coça ou fica vermelha depois de barbear?', {more:'Conte mais'}),
+  yn('posBarba','Usa loção pós-barba ou perfume no rosto?', {more:'Qual?'})
+ ]},
+ facialHabitosM: {title:'Hábitos e cuidados', fields:[]},
  vascular: {title:'Pernas e circulação', fields:[
   {id:'queixaPernas', label:'Onde ficam os vasinhos que te incomodam e há quanto tempo?', type:'textarea', full:true, ph:'Ex.: parte de trás dos joelhos, há uns 3 anos'},
   yn('jaFez','Já fez PEIM ou escleroterapia antes?', {more:'Como foi? Teve manchas ou alguma reação?'}),
@@ -114,6 +126,21 @@ const M = {
   yn('atividadeC','Pratica atividade física?', {more:'Qual e quantas vezes por semana?'})
  ]}
 };
+/* Blocos masculinos: tiram o que é só do público feminino e acrescentam o que pesa na pele masculina */
+M.saudeM.fields = M.saude.fields.filter(f => f.id !== 'gestante');
+M.facialSaudeM.fields = [
+  ...M.facialSaude.fields.filter(f => !['hormonal', 'disturbio'].includes(f.id)),
+  yn('hormonalM','Usa testosterona, anabolizantes ou outro hormônio?', {req:true, more:'Qual e há quanto tempo?', alert:'Uso hormonal'}),
+  yn('disturbioM','Tem alteração hormonal ou de tireoide?', {req:true, more:'Qual?', alert:'Alteração hormonal'}),
+  yn('capilar','Faz tratamento para queda de cabelo (minoxidil, finasterida)?', {more:'Qual?'})
+];
+M.facialHabitosM.fields = [
+  ...M.facialHabitos.fields.filter(f => !['produtos', 'marcas'].includes(f.id)),
+  yn('suor','Treina ou transpira muito no dia a dia?'),
+  {id:'produtos', label:'O que você usa no dia a dia?', type:'checks', full:true, options:['Sabonete facial','Hidratante','Protetor solar','Pós-barba','Óleo ou balm de barba','Ácidos','Nada']},
+  {id:'marcas', label:'Marcas ou produtos (se lembrar)', type:'textarea', full:true}
+];
+
 
 /* ---------- avaliação da profissional ---------- */
 const AV_COMUM = [
@@ -146,6 +173,7 @@ const AV = {
 /* ---------- procedimentos padrão (a esteticista pode editar tudo em Formulários) ---------- */
 const PADRAO = [
   {slug:'limpeza-de-pele', nome:'Limpeza de pele', grupo:'Facial', desc:'Extração, higienização e hidratação', icone:'rosto', modulos:['pessoais','facialObjetivo','saude','facialSaude','facialHabitos'], avaliacao:'facial'},
+  {slug:'limpeza-de-pele-masculina', nome:'Limpeza de pele masculina', grupo:'Facial', desc:'Para a pele masculina, com cuidados com a barba', icone:'rosto', modulos:['pessoais','facialObjetivo','saudeM','facialSaudeM','barba','facialHabitosM'], avaliacao:'facial'},
   {slug:'peeling', nome:'Peeling', grupo:'Facial', desc:'Renovação com ácidos', icone:'gota', modulos:['pessoais','facialObjetivo','saude','facialSaude','peelingExtra','facialHabitos'], avaliacao:'facial'},
   {slug:'microagulhamento', nome:'Microagulhamento', grupo:'Facial', desc:'Indução de colágeno', icone:'pontos', modulos:['pessoais','facialObjetivo','saude','facialSaude','microExtra','facialHabitos'], avaliacao:'facial'},
   {slug:'peim', nome:'PEIM', grupo:'Corporal', desc:'Tratamento de microvasos', icone:'vasos', modulos:['pessoais','saude','vascular'], avaliacao:'vascular'},
@@ -179,6 +207,12 @@ let LISTA = [], PROC = {}, TERMO = TERMO_PADRAO;
 const ALL = {};
 function usar(lista, termo){
   LISTA = Array.isArray(lista) && lista.length ? lista : padroes();
+  /* Procedimentos novos que vieram numa atualização do app entram também na lista já salva */
+  if (LISTA !== lista || !lista) {} else {
+    const tem = new Set(LISTA.map(p => p.slug));
+    const novos = padroes().filter(p => !tem.has(p.slug));
+    if (novos.length) LISTA = [...LISTA, ...novos];
+  }
   PROC = Object.fromEntries(LISTA.map(p => [p.slug, p]));
   for (const k in ALL) delete ALL[k];
   [...Object.values(M).flatMap(x => x.fields), ...Object.values(AV).flat(), ...LISTA.flatMap(p => p.secoes.flatMap(x => x.fields))].forEach(f => ALL[f.id] = f);
